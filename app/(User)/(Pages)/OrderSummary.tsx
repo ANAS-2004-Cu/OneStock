@@ -2,9 +2,11 @@ import { router, useLocalSearchParams } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { fetchUserOrders } from '../../../Backend/Firebase/DBAPI';
+import { apiPost } from '../../../Backend/api';
+import { askConfirm, showToast } from '../../../Backend/Zustand/AppStore';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import { formatMoney, normalizeStatus, ORDER_STATUS_META, ORDER_STATUSES, toDate } from '../../../Backend/utils/shop';
-import { Badge, Card, Empty, IconName, Loader, Row, Txt } from '../../../Components/ui';
+import { Badge, Button, Card, Empty, IconName, Loader, Row, Txt } from '../../../Components/ui';
 import Screen from '../../../Components/ui/Screen';
 import { radius, useColors } from '../../../Theme/theme';
 
@@ -13,6 +15,7 @@ const lastFour = (value: unknown) => String(value ?? '').replace(/\D/g, '').slic
 const paymentLabel = (order: any) => {
   const details = order.paymentDetails ?? {};
   const method = String(order.paymentMethod ?? '').toUpperCase();
+  if (method === 'TRANSFER') return order.paymentStatus === 'paid' ? 'Transfer (received)' : 'Transfer (being checked)';
   if (method === 'CARD') return `Bank card${details.cardLast4 ? ` ****${details.cardLast4}` : ''}`;
   if (method === 'WALLET') return `Mobile wallet${details.walletnumber ? ` ****${lastFour(details.walletnumber)}` : ''}`;
   return method === 'CASH' ? 'Cash on delivery' : order.paymentMethod || 'Not provided';
@@ -23,6 +26,7 @@ export default function OrderSummary() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const userId = useUserStore((state) => state.user?.uid);
   const [order, setOrder] = useState<any>(undefined);
+  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -34,6 +38,26 @@ export default function OrderSummary() {
       active = false;
     };
   }, [id, userId]);
+
+  const cancel = () =>
+    askConfirm({
+      title: 'Cancel this order?',
+      confirmText: 'Cancel order',
+      cancelText: 'Keep it',
+      danger: true,
+      onConfirm: async () => {
+        setCancelling(true);
+        try {
+          await apiPost('/orders/cancel', { orderId: order.id });
+          setOrder({ ...order, status: 'cancelled' });
+          showToast('Order cancelled');
+        } catch (error: any) {
+          showToast(error?.message || 'Could not cancel the order', 'error');
+        } finally {
+          setCancelling(false);
+        }
+      },
+    });
 
   if (!order) {
     return (
@@ -106,6 +130,8 @@ export default function OrderSummary() {
         <Txt muted>{[address.City, address.State, address.ZIP].filter(Boolean).join(', ')}</Txt>
         <Txt muted>{address.Phone}</Txt>
       </Card>
+
+      {status === 'pending' ? <Button variant="danger" icon="close-circle-outline" title="Cancel order" busy={cancelling} onPress={cancel} /> : null}
     </Screen>
   );
 }

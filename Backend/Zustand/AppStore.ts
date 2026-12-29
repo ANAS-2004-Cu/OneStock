@@ -18,6 +18,8 @@ export interface StoreInfo {
   categories: Category[];
   regions: string[];
   regionFees: Record<string, number>;
+  /** Accounts customers can transfer to; empty when not offered. */
+  payment: { instapay: string; wallet: string };
 }
 
 export type ToastType = 'success' | 'error';
@@ -41,7 +43,7 @@ interface AppState {
   loadStore: () => Promise<void>;
 }
 
-const emptyStore: StoreInfo = { banners: [], topSelling: [], newArrival: [], categories: [], regions: [], regionFees: {} };
+const emptyStore: StoreInfo = { banners: [], topSelling: [], newArrival: [], categories: [], regions: [], regionFees: {}, payment: { instapay: '', wallet: '' } };
 
 const ids = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
@@ -72,6 +74,7 @@ export const useAppStore = create<AppState>()((set) => ({
         categories: parseCategories(settings.AvilableCategory),
         regions: Array.isArray(settings.AvilableRegion) ? settings.AvilableRegion.map(String) : Object.keys(regionFees),
         regionFees,
+        payment: { instapay: String(settings.Payment?.instapay ?? ''), wallet: String(settings.Payment?.wallet ?? '') },
       },
     });
   },

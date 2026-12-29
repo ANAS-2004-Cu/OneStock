@@ -1,0 +1,10 @@
+name = "onestock-api"
+main = "src/index.js"
+compatibility_date = "2026-09-01"
+
+[vars]
+FIREBASE_PROJECT_ID = "onestock-69dc0"
+GEMINI_MODEL = "gemini-3.6-flash"
+
+# Secrets (never written here):  wrangler secret put SERVICE_ACCOUNT
+#                                wrangler secret put GEMINI_API_KEY

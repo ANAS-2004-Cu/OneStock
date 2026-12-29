@@ -1,12 +1,57 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { router } from 'expo-router';
+import { EmailAuthProvider, reauthenticateWithCredential } from 'firebase/auth';
 import React, { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
-import { updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { apiPost } from '../../../Backend/api';
+import { signOutUser, updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { auth } from '../../../Backend/Firebase/MAINAPI';
 import { showToast, useAppStore } from '../../../Backend/Zustand/AppStore';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
-import { Button, Card, Chip, Txt } from '../../../Components/ui';
+import { Button, Card, Chip, Sheet, Txt } from '../../../Components/ui';
+import { PasswordInput } from '../../../Components/ui/AuthScreen';
 import Screen from '../../../Components/ui/Screen';
 import { useColors } from '../../../Theme/theme';
+
+function DeleteAccount() {
+  const [open, setOpen] = useState(false);
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const remove = async () => {
+    const current = auth.currentUser;
+    if (!current?.email || !password) return showToast('Enter your password', 'error');
+    setBusy(true);
+    try {
+      await reauthenticateWithCredential(current, EmailAuthProvider.credential(current.email, password));
+    } catch {
+      setBusy(false);
+      return showToast('Wrong password', 'error');
+    }
+    try {
+      await current.getIdToken(true);
+      await apiPost('/users/delete', {});
+      await signOutUser();
+      await AsyncStorage.removeItem('LoginID');
+      useUserStore.getState().logout();
+      showToast('Your account was deleted');
+      router.replace('/Home');
+    } catch (error: any) {
+      showToast(error?.message || 'Could not delete the account', 'error');
+      setBusy(false);
+    }
+  };
+
+  return (
+    <>
+      <Button variant="danger" icon="trash-outline" title="Delete my account" onPress={() => setOpen(true)} style={{ marginTop: 20 }} />
+      <Sheet visible={open} onClose={() => setOpen(false)} title="Delete my account" footer={<Button variant="danger" title="Delete for good" busy={busy} onPress={remove} />}>
+        <Txt muted style={{ marginBottom: 12 }}>Your profile, addresses, wishlist and reviews are removed. This cannot be undone.</Txt>
+        <PasswordInput label="Password" value={password} onChangeText={setPassword} />
+      </Sheet>
+    </>
+  );
+}
 
 export default function Settings() {
   const c = useColors();
@@ -51,6 +96,8 @@ export default function Settings() {
           </>
         ) : <Button variant="soft" title="Sign in to choose" onPress={() => router.push('/Login')} />}
       </Card>
+
+      {user && !user.isAdmin ? <DeleteAccount /> : null}
     </Screen>
   );
 }

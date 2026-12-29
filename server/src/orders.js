@@ -1,0 +1,111 @@
+import { HttpError } from './google.js';
+import { effectivePriceOf, maxAllowedFor, stockOf } from './shop.js';
+
+const MAX_PENDING_ORDERS = 5;
+const ID = /^[^/]{1,128}$/;
+
+/** Merges repeated products so the per-order limit cannot be split around. */
+const parseItems = (items) => {
+  if (!Array.isArray(items) || !items.length || items.length > 50) throw new HttpError(400, 'Cart is empty or too large');
+  const quantities = new Map();
+  for (const item of items) {
+    const id = String(item?.productId ?? '');
+    const quantity = Number(item?.quantity);
+    if (!ID.test(id) || !Number.isInteger(quantity) || quantity < 1) throw new HttpError(400, 'Invalid cart item');
+    quantities.set(id, (quantities.get(id) ?? 0) + quantity);
+  }
+  return [...quantities];
+};
+
+const parsePayment = (body) => {
+  if (body.paymentMethod === 'CASH') return { paymentMethod: 'CASH', paymentDetails: null, paymentStatus: 'on_delivery' };
+  if (body.paymentMethod !== 'TRANSFER') throw new HttpError(400, 'Unknown payment method');
+  const receiptUrl = String(body.receiptUrl ?? '');
+  const sender = String(body.sender ?? '').trim();
+  if (!/^https:\/\/i\.ibb\.co\/[\w\-./%]+$/.test(receiptUrl)) throw new HttpError(400, 'Attach the transfer screenshot');
+  if (!sender || sender.length > 80) throw new HttpError(400, 'Enter the number or name you transferred from');
+  return { paymentMethod: 'TRANSFER', paymentDetails: { receiptUrl, sender }, paymentStatus: 'awaiting_review' };
+};
+
+export const createOrder = async (db, uid, body) => {
+  const items = parseItems(body.items);
+  const payment = parsePayment(body);
+  const manage = await db.list('Manage');
+  const settings = manage.find((d) => d.data.RegionFee || d.data.AvilableRegion)?.data ?? {};
+
+  return db.transaction(async (tx) => {
+    const [user, ...products] = await db.getAll([`Users/${uid}`, ...items.map(([id]) => `products/${id}`)], tx);
+    if (!user) throw new HttpError(403, 'Account not found');
+    if (user.isBlocked) throw new HttpError(403, 'This account is blocked');
+    const pending = (await db.where('Orders', 'userId', uid, tx)).filter((o) => o.data.status === 'pending');
+    if (pending.length >= MAX_PENDING_ORDERS) throw new HttpError(429, 'You have too many pending orders. Contact support.');
+
+    // The address and its fee come from the database, never from the request.
+    const address = (user.Addresses ?? []).find((a) => a.id === body.addressId);
+    if (!address) throw new HttpError(400, 'Choose a delivery address');
+    const fees = settings.RegionFee ?? {};
+    const regions = settings.AvilableRegion ?? Object.keys(fees);
+    if (!regions.includes(address.City)) throw new HttpError(400, `We do not deliver to ${address.City || 'this city'} yet`);
+    const shippingFee = Number(fees[address.City]) || 0;
+
+    const writes = [];
+    const ordered = items.map(([productId, quantity], index) => {
+      const product = products[index];
+      if (!product) throw new HttpError(409, 'A product in your cart is no longer available');
+      const allowed = maxAllowedFor(product);
+      if (quantity > allowed) {
+        throw new HttpError(409, allowed > 0 ? `Only ${allowed} of ${product.name} can be ordered` : `${product.name} is out of stock`);
+      }
+      if (product.stockQuantity !== undefined) {
+        writes.push(db.update(`products/${productId}`, { stockQuantity: stockOf(product.stockQuantity) - quantity }));
+      }
+      const finalPrice = effectivePriceOf(product.price, product.discount);
+      return {
+        productId, quantity, finalPrice, totalItemPrice: finalPrice * quantity,
+        name: product.name ?? '', description: product.description ?? '', image: product.image ?? '', category: product.category ?? '',
+        price: Number(product.price) || 0, discount: Number(product.discount) || 0,
+      };
+    });
+
+    const subtotal = ordered.reduce((sum, item) => sum + item.totalItemPrice, 0);
+    const total = subtotal + shippingFee;
+    if (Math.abs(total - Number(body.expectedTotal)) > 0.01) throw new HttpError(409, 'Prices have changed, please review your cart');
+
+    const orderId = db.newId();
+    writes.push(db.create(`Orders/${orderId}`, {
+      userId: uid, OrderedProducts: ordered, addressSnapshot: address, ...payment,
+      shippingFee, subtotal, total, createdAt: new Date(), status: 'pending',
+    }));
+    writes.push(db.update(`Users/${uid}`, { Cart: [] }));
+    return { writes, result: { orderId, total } };
+  });
+};
+
+/** Writes that put an order's quantities back in stock. */
+export const restockWrites = async (db, orders, tx) => {
+  const quantities = new Map();
+  for (const item of orders.flatMap((order) => order.OrderedProducts ?? [])) {
+    if (item?.productId) quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + (Number(item.quantity) || 0));
+  }
+  const ids = [...quantities.keys()];
+  const products = await db.getAll(ids.map((id) => `products/${id}`), tx);
+  return ids.flatMap((id, index) => {
+    const product = products[index];
+    if (!product || product.stockQuantity === undefined) return [];
+    return [db.update(`products/${id}`, { stockQuantity: stockOf(product.stockQuantity) + quantities.get(id) })];
+  });
+};
+
+/** A customer may cancel their own order while it is still pending. */
+export const cancelOrder = async (db, uid, body) => {
+  const orderId = String(body.orderId ?? '');
+  if (!ID.test(orderId)) throw new HttpError(400, 'Invalid order');
+  return db.transaction(async (tx) => {
+    const order = await db.get(`Orders/${orderId}`, tx);
+    if (!order || order.userId !== uid) throw new HttpError(404, 'Order not found');
+    if (order.status !== 'pending') throw new HttpError(409, 'This order can no longer be cancelled. Contact support.');
+    const writes = await restockWrites(db, [order], tx);
+    writes.push(db.update(`Orders/${orderId}`, { status: 'cancelled', updatedAt: new Date() }));
+    return { writes, result: { orderId } };
+  });
+};

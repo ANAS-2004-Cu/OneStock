@@ -12,10 +12,11 @@ import { Button, Card, Empty, IconName, Loader, Row, Sheet, Txt } from '../../..
 import Screen from '../../../Components/ui/Screen';
 import { radius, useColors, useLayout } from '../../../Theme/theme';
 
-const METHODS: { key: 'CASH' | 'CARD' | 'WALLET'; label: string; hint: string; icon: IconName }[] = [
+type Method = 'CASH' | 'TRANSFER';
+
+const METHODS: { key: Method; label: string; hint: string; icon: IconName }[] = [
   { key: 'CASH', label: 'Cash on delivery', hint: 'Pay when the order arrives', icon: 'cash-outline' },
-  { key: 'CARD', label: 'Bank card', hint: 'Visa or Mastercard', icon: 'card-outline' },
-  { key: 'WALLET', label: 'Mobile wallet', hint: 'Pay from your phone wallet', icon: 'phone-portrait-outline' },
+  { key: 'TRANSFER', label: 'InstaPay or mobile wallet', hint: 'Transfer now and attach a screenshot', icon: 'phone-portrait-outline' },
 ];
 
 export default function Checkout() {
@@ -23,10 +24,13 @@ export default function Checkout() {
   const { wide } = useLayout();
   const user = useUserStore((state) => state.user);
   const fees = useAppStore((state) => state.store.regionFees);
+  const payment = useAppStore((state) => state.store.payment);
+  // Transfer is offered only once the store has saved an account to transfer to.
+  const methods = METHODS.filter((m) => m.key === 'CASH' || payment.instapay || payment.wallet);
   const { items, loading, subtotal } = useCartProducts();
   const [addressId, setAddressId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
-  const [method, setMethod] = useState<'CASH' | 'CARD' | 'WALLET'>('CASH');
+  const [method, setMethod] = useState<Method>('CASH');
   const [placing, setPlacing] = useState(false);
   const [done, setDone] = useState(false);
 
@@ -39,30 +43,19 @@ export default function Checkout() {
 
   const submit = async () => {
     if (!address) return setPicking(true);
-    const payload = {
-      userId: String(user.uid),
-      OrderedProducts: items.map(({ product, quantity }) => {
-        const finalPrice = effectivePriceOf(product.price, product.discount);
-        return {
-          productId: product.id || '', name: product.name || '', description: product.description || '',
-          image: product.image || '', category: product.category || '', price: Number(product.price) || 0,
-          discount: Number(product.discount) || 0, finalPrice, quantity, totalItemPrice: finalPrice * quantity,
-        };
-      }),
-      addressSnapshot: address,
+    const request = {
+      items: items.map(({ productId, quantity }) => ({ productId, quantity })),
+      addressId: address.id,
       paymentMethod: method,
-      paymentDetails: null,
-      shippingFee,
-      subtotal,
-      total,
+      expectedTotal: total,
     };
-    if (method !== 'CASH') {
-      useCheckoutStore.setState({ payload });
-      router.push(method === 'CARD' ? '/Payments/BankCard' : '/Payments/MobileWallet');
+    if (method === 'TRANSFER') {
+      useCheckoutStore.setState({ payload: request });
+      router.push('/Payments/Transfer');
       return;
     }
     setPlacing(true);
-    const ok = await placeOrder(payload);
+    const ok = await placeOrder(request);
     setPlacing(false);
     if (ok) {
       setDone(true);
@@ -114,7 +107,7 @@ export default function Checkout() {
             </Card>
             <Card>
               <Txt weight="800" size={16} style={{ marginBottom: 10 }}>Payment method</Txt>
-              {METHODS.map((m) => {
+              {methods.map((m) => {
                 const selected = method === m.key;
                 return (
                   <TouchableOpacity

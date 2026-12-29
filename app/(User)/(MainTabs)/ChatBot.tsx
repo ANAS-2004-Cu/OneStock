@@ -1,22 +1,11 @@
 import { Ionicons } from '@expo/vector-icons';
-import axios from 'axios';
 import React, { useRef, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { apiPost } from '../../../Backend/api';
 import { Chip, IconButton, Txt } from '../../../Components/ui';
 import { openWhatsApp } from '../../../Components/ui/AuthScreen';
 import Screen from '../../../Components/ui/Screen';
 import { radius, useColors } from '../../../Theme/theme';
-
-const GOOGLE_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_API_KEY;
-const GEMINI_MODEL = process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-3.6-flash';
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
-
-const SYSTEM_PROMPT = `You are the customer support assistant of OneStock, an online store in Egypt.
-Answer briefly, in the language of the customer (Egyptian Arabic or English).
-Facts: delivery takes 1-3 working days in Cairo and Giza. Support is available daily 10am-8pm except Friday.
-Returns are accepted within 14 days if the item is in its original condition.
-Payment methods: cash on delivery, bank card, mobile wallet. Orders can be changed only before shipping, via support (WhatsApp +201032672532).
-Order status is shown in Profile > Orders. If you don't know something, say so and suggest contacting support.`;
 
 const SUGGESTIONS = [
   "What's your return and exchange policy?",
@@ -45,16 +34,11 @@ export default function ChatBot() {
     setMessages(history);
     setInput('');
     const reply = (content: string) => setMessages([...history, { role: 'assistant', content }]);
-    if (!GOOGLE_API_KEY) return reply('The assistant is not configured yet. Please contact us on WhatsApp.');
     setLoading(true);
     try {
-      const response = await axios.post(GEMINI_API_URL, {
-        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-        contents: history.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: m.content }] })),
-      }, { headers: { 'Content-Type': 'application/json', 'x-goog-api-key': GOOGLE_API_KEY } });
-      reply(response.data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response');
-    } catch {
-      reply('Could not reach the assistant. Please try again.');
+      reply((await apiPost<{ reply: string }>('/chat', { messages: history })).reply);
+    } catch (error: any) {
+      reply(error?.message || 'Could not reach the assistant. Please try again.');
     } finally {
       setLoading(false);
     }

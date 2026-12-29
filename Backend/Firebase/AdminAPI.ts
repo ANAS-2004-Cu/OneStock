@@ -36,6 +36,8 @@ export interface AdminOrder {
   subtotal: number;
   shippingFee: number;
   paymentMethod: string;
+  paymentStatus: string;
+  paymentDetails: { receiptUrl?: string; sender?: string } | null;
   addressSnapshot: Record<string, any> | null;
   OrderedProducts: any[];
 }
@@ -105,6 +107,8 @@ export const listOrders = async (): Promise<AdminOrder[]> => {
         subtotal: Number(data.subtotal) || 0,
         shippingFee: Number(data.shippingFee) || 0,
         paymentMethod: String(data.paymentMethod ?? 'CASH'),
+        paymentStatus: String(data.paymentStatus ?? ''),
+        paymentDetails: data.paymentDetails ?? null,
         addressSnapshot: data.addressSnapshot ?? null,
         OrderedProducts: Array.isArray(data.OrderedProducts) ? data.OrderedProducts : [],
       };
@@ -142,6 +146,8 @@ export const setOrderStatus = async (orderId: string, status: OrderStatus): Prom
     transaction.update(orderRef, { status, updatedAt: new Date() });
   });
 };
+
+export const confirmPayment = (orderId: string) => updateDoc(doc(db, 'Orders', orderId), { paymentStatus: 'paid' });
 
 export const listUsers = async (): Promise<AdminUser[]> => {
   const snapshot = await getDocs(collection(db, 'Users'));

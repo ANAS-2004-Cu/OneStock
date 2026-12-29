@@ -11,7 +11,7 @@ import Screen from '../../../Components/ui/Screen';
 import { useLoader } from '../../../Components/ui/useLoader';
 import { radius, useColors } from '../../../Theme/theme';
 
-type Section = 'Banners' | 'Featured' | 'Categories' | 'Shipping';
+type Section = 'Banners' | 'Featured' | 'Categories' | 'Shipping' | 'Payments';
 
 const emptyBanner: Banner = { img: '', action: 'offer', content: '', id: '', SearchKey: '' };
 
@@ -48,6 +48,19 @@ const RemoveButton = ({ onPress, label }: { onPress: () => void; label: string }
 
 const confirmDelete = (title: string, message: string, onConfirm: () => void) =>
   askConfirm({ title, message, confirmText: 'Delete', danger: true, onConfirm });
+
+function PaymentAccounts({ saved, onSave }: { saved?: { instapay?: string; wallet?: string }; onSave: (value: { instapay: string; wallet: string }) => void }) {
+  const [instapay, setInstapay] = useState(saved?.instapay ?? '');
+  const [wallet, setWallet] = useState(saved?.wallet ?? '');
+  return (
+    <Card>
+      <Txt muted style={{ marginBottom: 12 }}>Customers can pay by transfer once at least one account is saved.</Txt>
+      <Input label="InstaPay address or number" value={instapay} onChangeText={setInstapay} autoCapitalize="none" />
+      <Input label="Mobile wallet number" value={wallet} onChangeText={setWallet} keyboardType="phone-pad" />
+      <Button title="Save accounts" icon="checkmark" onPress={() => onSave({ instapay: instapay.trim(), wallet: wallet.trim() })} />
+    </Card>
+  );
+}
 
 export default function AdminStore() {
   const c = useColors();
@@ -133,7 +146,7 @@ export default function AdminStore() {
   return (
     <Screen title="Store" nav={false} width={800} onRefresh={reload}>
       <View style={styles.wrap}>
-        {(['Banners', 'Featured', 'Categories', 'Shipping'] as Section[]).map((name) => (
+        {(['Banners', 'Featured', 'Categories', 'Shipping', 'Payments'] as Section[]).map((name) => (
           <Chip key={name} label={name} selected={section === name} onPress={() => setSection(name)} />
         ))}
       </View>
@@ -205,6 +218,8 @@ export default function AdminStore() {
           </Card>
         </>
       )}
+
+      {section === 'Payments' && <PaymentAccounts saved={config.settings.Payment} onSave={(Payment) => save(config.settingsId, { Payment })} />}
 
       {section === 'Shipping' && (
         <>

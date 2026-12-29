@@ -1,5 +1,5 @@
 import { Ionicons } from '@expo/vector-icons';
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text,
   TextInput, TextInputProps, TextStyle, TouchableOpacity, View, ViewStyle,
@@ -85,17 +85,20 @@ export const Input = ({ label, error, icon, right, style, containerStyle, multil
   label?: string; error?: string; icon?: IconName; right?: React.ReactNode; containerStyle?: StyleProp<ViewStyle>;
 }) => {
   const c = useColors();
+  const [focused, setFocused] = useState(false);
   return (
     <View style={[{ marginBottom: 14 }, containerStyle]}>
       {label ? <Txt size={13} weight="600" muted style={{ marginBottom: 6 }}>{label}</Txt> : null}
-      <View style={[styles.inputBox, { backgroundColor: c.surface, borderColor: error ? c.danger : c.border }, multiline && { alignItems: 'flex-start' }]}>
+      <View style={[styles.inputBox, { backgroundColor: c.surface, borderColor: error ? c.danger : focused ? c.primary : c.border }, multiline && { alignItems: 'flex-start' }]}>
         {icon ? <Ionicons name={icon} size={18} color={c.muted} style={multiline && { marginTop: 14 }} /> : null}
         <TextInput
           accessibilityLabel={label ?? props.placeholder}
           placeholderTextColor={c.muted}
           multiline={multiline}
-          style={[styles.input, { color: c.text }, multiline && styles.multiline, style]}
+          style={[styles.input, { color: c.text }, multiline && styles.multiline, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
           {...props}
+          onFocus={(event) => { setFocused(true); props.onFocus?.(event); }}
+          onBlur={(event) => { setFocused(false); props.onBlur?.(event); }}
         />
         {right}
       </View>

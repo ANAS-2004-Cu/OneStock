@@ -16,7 +16,6 @@ import {
   DocumentSnapshot,
   endAt,
   getDoc,
-  runTransaction,
   getDocs,
   limit,
   orderBy,
@@ -28,7 +27,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
-import { effectivePriceOf, maxAllowedFor, stockOf, usernameKey } from '../utils/shop';
+import { stockOf, usernameKey } from '../utils/shop';
 import { auth, db } from './MAINAPI';
 
 /**
@@ -89,23 +88,6 @@ interface OrdersResponse {
   error?: string;
 }
 
-interface CreateOrderFromCheckoutPayload {
-  userId: string;
-  OrderedProducts: any[];
-  addressSnapshot: Record<string, any>;
-  paymentMethod: string;
-  paymentDetails?: any;
-  shippingFee: number;
-  subtotal: number;
-  total: number;
-}
-
-
-interface CreateOrderFromCheckoutResponse {
-  success: boolean;
-  orderId?: string;
-  error?: string;
-}
 
 /**
  * Sign out the currently authenticated user
@@ -315,78 +297,6 @@ export const fetchUserOrders = async (userId: string): Promise<OrdersResponse> =
       success: false,
       orders: [],
       error: error?.message || "Failed to load user orders",
-    };
-  }
-};
-
-export const createOrderFromCheckout = async (
-  payload: CreateOrderFromCheckoutPayload
-): Promise<CreateOrderFromCheckoutResponse> => {
-  if (!payload?.userId) {
-    return { success: false, error: "Missing userId" };
-  }
-  const requested = Array.isArray(payload.OrderedProducts) ? payload.OrderedProducts : [];
-  if (!requested.length) {
-    return { success: false, error: "Cart is empty" };
-  }
-
-  try {
-    const orderRef = doc(collection(db, "Orders"));
-    await runTransaction(db, async (transaction) => {
-      const refs = requested.map((item) => doc(db, "products", String(item.productId)));
-      const snapshots = await Promise.all(refs.map((ref) => transaction.get(ref)));
-      const stockUpdates: { index: number; stock: number }[] = [];
-
-      const items = snapshots.map((snap, index) => {
-        const item = requested[index];
-        const product = snap.data();
-        if (!product) {
-          throw new Error(`${item.name || "A product"} is no longer available`);
-        }
-        const quantity = Number(item.quantity) || 1;
-        const allowed = maxAllowedFor(product);
-        if (quantity > allowed) {
-          throw new Error(allowed > 0 ? `Only ${allowed} of ${product.name} can be ordered` : `${product.name} is out of stock`);
-        }
-        if (product.stockQuantity !== undefined) {
-          stockUpdates.push({ index, stock: stockOf(product.stockQuantity) - quantity });
-        }
-        const finalPrice = effectivePriceOf(product.price, product.discount);
-        return {
-          ...item,
-          price: Number(product.price) || 0,
-          discount: Number(product.discount) || 0,
-          finalPrice,
-          quantity,
-          totalItemPrice: finalPrice * quantity,
-        };
-      });
-
-      const subtotal = items.reduce((sum, item) => sum + item.totalItemPrice, 0);
-      if (Math.abs(subtotal - (Number(payload.subtotal) || 0)) > 0.01) {
-        throw new Error("Prices have changed, please review your cart");
-      }
-      const shippingFee = Number(payload.shippingFee) || 0;
-
-      stockUpdates.forEach(({ index, stock }) => transaction.update(refs[index], { stockQuantity: stock }));
-      transaction.set(orderRef, {
-        userId: String(payload.userId),
-        OrderedProducts: items,
-        addressSnapshot: payload.addressSnapshot || null,
-        paymentMethod: payload.paymentMethod || "CASH",
-        paymentDetails: payload.paymentDetails ?? null,
-        shippingFee,
-        subtotal,
-        total: subtotal + shippingFee,
-        createdAt: new Date(),
-        status: "pending",
-      });
-    });
-    return { success: true, orderId: orderRef.id };
-  } catch (error: any) {
-    return {
-      success: false,
-      error: error?.message || "Failed to create order",
     };
   }
 };

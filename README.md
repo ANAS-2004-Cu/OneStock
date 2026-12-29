@@ -9,8 +9,38 @@ npm install
 npx expo start
 ```
 
-Optional `.env` values: `EXPO_PUBLIC_GOOGLE_API_KEY` (chat assistant), `EXPO_PUBLIC_GEMINI_MODEL`,
-`EXPO_PUBLIC_IMGBB_API_KEY` (image uploads).
+`.env` values: `EXPO_PUBLIC_API_URL` (the server below; required for ordering, cancelling, deleting users
+and the chat) and optionally `EXPO_PUBLIC_IMGBB_API_KEY` (image uploads).
+
+## Server (Cloudflare Workers, free plan)
+
+`server/` creates orders (it reads prices, stock and shipping fees itself), cancels them, deletes accounts and
+holds the Gemini key. On Windows PowerShell use `npm.cmd` / `npx.cmd`. Do the steps in this order.
+
+1. Firebase console > Project settings > Service accounts > Generate new private key. Save it outside the repo.
+2. Deploy the server:
+
+   ```bash
+   cd server
+   npm install
+   npx wrangler login
+   npx wrangler deploy
+   ```
+
+3. Give it the key (PowerShell; change the path), then delete the file:
+
+   ```bash
+   Get-Content C:\path\to\key.json -Raw | npx.cmd wrangler secret put SERVICE_ACCOUNT
+   ```
+
+4. Optional, for the chat assistant: `npx wrangler secret put GEMINI_API_KEY`
+5. Put the URL that `deploy` printed in the app's `.env`: `EXPO_PUBLIC_API_URL=https://onestock-api.<name>.workers.dev`
+6. Deploy the new Firestore rules (below). They stop the app from creating orders or changing stock directly,
+   so older builds of the app can no longer order.
+7. In the app: Admin > Store > Payments, add your InstaPay / wallet number to offer transfer payment.
+
+Test locally: create `server/.dev.vars` with `FIREBASE_PROJECT_ID=demo-onestock` and `EMULATOR_HOST=127.0.0.1`,
+run `npx wrangler dev`, and use `EXPO_PUBLIC_API_URL=http://127.0.0.1:8787`.
 
 ## Publish as a website (EAS Hosting)
 
@@ -26,9 +56,7 @@ npx eas-cli deploy --prod
 
 The first command builds into `dist/`; the second asks you to sign in to your Expo account and prints the site URL.
 
-Every `EXPO_PUBLIC_*` value is written into the published files, so anyone can read it. Before making the site
-public, do not build with a Gemini key that can bill you (restrict it, or leave it out and the chat will point
-customers to WhatsApp).
+Every `EXPO_PUBLIC_*` value is written into the published files, so anyone can read it. Keep secrets on the server.
 
 ## Firebase setup (once)
 

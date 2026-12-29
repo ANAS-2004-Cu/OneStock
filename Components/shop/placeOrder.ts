@@ -1,22 +1,27 @@
-import { createOrderFromCheckout, updateUserData } from '../../Backend/Firebase/DBAPI';
+import { apiPost } from '../../Backend/api';
 import { showToast } from '../../Backend/Zustand/AppStore';
 import { useUserStore } from '../../Backend/Zustand/UserStore';
 
-/** Creates the order and empties the cart. Returns true when the order exists. */
-export const placeOrder = async (payload: any): Promise<boolean> => {
+export interface OrderRequest {
+  items: { productId: string; quantity: number }[];
+  addressId: string;
+  paymentMethod: 'CASH' | 'TRANSFER';
+  /** What the customer saw; the server refuses the order if the real total differs. */
+  expectedTotal: number;
+  receiptUrl?: string;
+  sender?: string;
+}
+
+/** The server checks prices and stock, creates the order and empties the cart. */
+export const placeOrder = async (request: OrderRequest): Promise<boolean> => {
   try {
-    const result = await createOrderFromCheckout(payload);
-    if (!result?.success) {
-      showToast(result?.error || 'Failed to create order', 'error');
-      return false;
-    }
-    const user = useUserStore.getState().user;
-    if (user) useUserStore.getState().setUser({ ...user, Cart: [] });
-    const sync = await updateUserData(payload.userId, { Cart: [] });
-    showToast(sync?.success ? 'Order placed successfully' : 'Order placed, but the cart did not sync', sync?.success ? 'success' : 'error');
-    return true;
-  } catch {
-    showToast('Failed to place order', 'error');
+    await apiPost('/orders', request);
+  } catch (error: any) {
+    showToast(error?.message || 'Failed to place order', 'error');
     return false;
   }
+  const user = useUserStore.getState().user;
+  if (user) useUserStore.getState().setUser({ ...user, Cart: [] });
+  showToast('Order placed successfully');
+  return true;
 };

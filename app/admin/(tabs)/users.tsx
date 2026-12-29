@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { AdminUser, listUsers, setUserFlags } from '../../../Backend/Firebase/AdminAPI';
 import { askConfirm, showToast } from '../../../Backend/Zustand/AppStore';
+import { apiPost } from '../../../Backend/api';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import { Avatar, Badge, Button, Card, Empty, Input, Loader, Txt } from '../../../Components/ui';
 import Screen from '../../../Components/ui/Screen';
@@ -28,6 +29,23 @@ export default function AdminUsers() {
           reload();
         } catch (error: any) {
           showToast(error?.message || 'Failed to update user', 'error');
+        }
+      },
+    });
+
+  const remove = (user: AdminUser) =>
+    askConfirm({
+      title: `Delete ${user.username || user.email}?`,
+      message: 'The account, reviews and saved data are removed for good. Past orders stay without personal details.',
+      confirmText: 'Delete',
+      danger: true,
+      onConfirm: async () => {
+        try {
+          await apiPost('/users/delete', { userId: user.id });
+          showToast('User deleted');
+          reload();
+        } catch (error: any) {
+          showToast(error?.message || 'Failed to delete user', 'error');
         }
       },
     });
@@ -63,6 +81,7 @@ export default function AdminUsers() {
                 title={item.isAdmin ? 'Remove admin' : 'Make admin'}
                 onPress={() => change(item, { isAdmin: !item.isAdmin }, item.isAdmin ? 'Remove admin access?' : 'Give this user full admin access?')}
               />
+              {!item.isAdmin ? <Button small variant="danger" icon="trash-outline" title="Delete" onPress={() => remove(item)} /> : null}
             </View>
           )}
         </Card>
