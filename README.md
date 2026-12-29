@@ -1,53 +1,45 @@
-# Welcome to your Expo app 👋
+# OneStock
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+E-commerce app built with Expo (React Native) and Firebase. Shoppers and admins use the same app.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run
 
 ```bash
-npm run reset-project
+npm install
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Optional `.env` values: `EXPO_PUBLIC_GOOGLE_API_KEY` (chat assistant), `EXPO_PUBLIC_GEMINI_MODEL`,
+`EXPO_PUBLIC_IMGBB_API_KEY` (image uploads).
 
-## Learn more
+## Firebase setup (once)
 
-To learn more about developing your project with Expo, look at the following resources:
+1. Review `firestore.rules`, then deploy it with the indexes. This **replaces** the project's current rules, and older apps
+   using the same project may stop working:
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+   ```bash
+   npx firebase-tools deploy --only firestore --project cs-303-a525a
+   ```
 
-## Join the community
+2. In the Firebase console set `isAdmin: true` on your own document in `Users`.
+3. Sign in, then press **Dashboard → Repair data** once so older products and usernames get the new fields.
 
-Join our community of developers creating universal apps.
+## Admin panel
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Accounts with `isAdmin: true` open the admin panel after sign in: dashboard, products, orders, users, and store
+settings (banners, featured products, categories, shipping fees).
+
+## Local development without touching production data
+
+Needs Java. Start the emulators, then point the app at them:
+
+```bash
+npx firebase-tools emulators:start --project demo-onestock
+```
+
+```bash
+EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=127.0.0.1 npx expo start
+```
 
 ## Product Filtering And Sorting Notes
 
@@ -57,23 +49,10 @@ The products query flow now supports global server-side sorting and pagination u
 - Cursor shape: `{ primaryValue, id }`
 - Default pagination limit remains `20`
 
-### Required Migration
+### Migration
 
-Existing product documents should be backfilled with `effectivePrice`.
+Use **Repair data** in the admin dashboard.
 
-Use the helper:
+### Indexes
 
-- `backfillProductsEffectivePrice` in `Backend/Firebase/DBAPI.tsx`
-
-Run it from an admin-only maintenance flow or a controlled one-time script.
-
-### Required Firestore Composite Indexes
-
-Create the following indexes for `products` collection (direction `ASC` and mirrored `DESC` when needed):
-
-1. `category`, `effectivePrice`, `__name__`
-2. `effectivePrice`, `__name__`
-3. `name`, `__name__`
-4. `category`, `name`, `__name__`
-
-Without these indexes, Firestore may throw `FAILED_PRECONDITION` for filtered/sorted queries.
+Defined in `firestore.indexes.json`.

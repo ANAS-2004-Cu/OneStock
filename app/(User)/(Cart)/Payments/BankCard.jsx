@@ -3,6 +3,7 @@ import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, Image, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { createOrderFromCheckout, updateUserData } from '../../../../Backend/Firebase/DBAPI';
+import { formatMoney } from '../../../../Backend/utils/shop';
 import { useUserStore } from '../../../../Backend/Zustand/UserStore';
 import MiniAlert from '../../../../Components/GeneralComponents/MiniAlert';
 import { paymentDarkTheme, paymentLightTheme } from '../../../../Theme/Cart/paymentTheme';
@@ -93,9 +94,7 @@ const CardPayment = () => {
         paymentMethod: 'CARD',
         paymentDetails: {
           cardHolderName: cardName,
-          cardNum: cardNumber,
-          cvv: cardCvv,
-          date: `${cardMonth}/${cardYear}`,
+          cardLast4: cardNumber.replace(/\D/g, '').slice(-4),
         },
       };
 
@@ -190,9 +189,9 @@ const CardPayment = () => {
             </View>
 
             <View style={[styles.card, { backgroundColor: theme.card, borderColor: theme.border }]}>
-              <View style={styles.row}><Text style={{ color: theme.muted }}>Subtotal</Text><Text style={{ color: theme.text }}>{'$' + subtotal.toFixed(2)}</Text></View>
-              <View style={styles.row}><Text style={{ color: theme.muted }}>Shipping</Text><Text style={{ color: theme.text }}>{'$' + shippingFee.toFixed(2)}</Text></View>
-              <View style={styles.row}><Text style={[styles.total, { color: theme.text }]}>Total</Text><Text style={[styles.total, { color: theme.accentColor }]}>{'$' + total.toFixed(2)}</Text></View>
+              <View style={styles.row}><Text style={{ color: theme.muted }}>Subtotal</Text><Text style={{ color: theme.text }}>{formatMoney(subtotal)}</Text></View>
+              <View style={styles.row}><Text style={{ color: theme.muted }}>Shipping</Text><Text style={{ color: theme.text }}>{formatMoney(shippingFee)}</Text></View>
+              <View style={styles.row}><Text style={[styles.total, { color: theme.text }]}>Total</Text><Text style={[styles.total, { color: theme.accentColor }]}>{formatMoney(total)}</Text></View>
             </View>
 
             <TouchableOpacity

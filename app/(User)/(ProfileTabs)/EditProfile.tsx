@@ -6,12 +6,12 @@ import { Stack, router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Animated, Dimensions, Image, Keyboard, KeyboardAvoidingView, Modal, Platform, ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, TouchableWithoutFeedback, View } from 'react-native';
 import MiniAlert from '../../../Components/GeneralComponents/MiniAlert';
-import { checkUsernameExists, updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { checkUsernameExists, claimUsername, updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { uploadImage } from '../../../Backend/imageUpload';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import { darkTheme, lightTheme } from '../../../Theme/ProfileTabs/EditProfileTheme';
 
 const { width } = Dimensions.get('window');
-const IMGBB_API_KEY = "5f368fdc294d3cd3ddc0b0e9297a10fb";
 
 const EditProfile = () => {
   const user = useUserStore((state) => state.user);
@@ -123,20 +123,6 @@ const EditProfile = () => {
     return !exists;
   };
 
-  const uploadImage = async (imageUri: string) => {
-    const formData = new FormData();
-    formData.append("image", { uri: imageUri, type: "image/jpeg", name: "profile.jpg" } as any);
-
-    const response = await fetch(`https://api.imgbb.com/1/upload?key=${IMGBB_API_KEY}`, {
-      method: "POST",
-      body: formData,
-      headers: { 'Content-Type': 'multipart/form-data' },
-    });
-
-    const data = await response.json();
-    return data.data.url;
-  };
-
   const prepareUpdates = async () => {
     if (!user) return {};
 
@@ -195,6 +181,9 @@ const EditProfile = () => {
         const updateResult = await updateUserData(userId, updates);
         if (!updateResult.success) {
           throw new Error(updateResult.error);
+        }
+        if (updates.username) {
+          await claimUsername(updates.username, userId, user.username);
         }
         useUserStore.getState().setUser({ ...user, ...updates });
       }

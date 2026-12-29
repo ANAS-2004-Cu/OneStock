@@ -123,7 +123,7 @@ const Register = () => {
           showAlert(result.error, "error");
         }
       }
-    } catch (error) {
+    } catch {
       showAlert("An unexpected error occurred", "error");
     }
     setLoading(false);

@@ -127,6 +127,17 @@ const Profile = () => {
         </TouchableOpacity>
       )}
 
+      {userData?.isAdmin && (
+        <TouchableOpacity
+          style={[styles.profiletabs, theme.profiletabs]}
+          onPress={() => router.replace("/admin")}
+          activeOpacity={0.6}
+        >
+          <Text style={[styles.textb, theme.name]}>Admin Panel</Text>
+          <View style={[styles.arrow, theme.arrow]} />
+        </TouchableOpacity>
+      )}
+
       <TouchableOpacity
         style={[styles.profiletabs, theme.profiletabs]}
         onPress={() => handleAuthenticatedAction(() => router.push("../(ProfileTabs)/Orders"))}

@@ -16,6 +16,7 @@ import {
   DocumentSnapshot,
   endAt,
   getDoc,
+  runTransaction,
   getDocs,
   limit,
   orderBy,
@@ -27,6 +28,7 @@ import {
   where,
   writeBatch,
 } from "firebase/firestore";
+import { effectivePriceOf, maxAllowedFor, stockOf, usernameKey } from '../utils/shop';
 import { auth, db } from './MAINAPI';
 
 /**
@@ -69,20 +71,6 @@ interface UpdateUserDataResponse {
   error?: string;
 }
 
-interface AdBanner {
-  action: string;
-  img: string;
-  content?: string;
-  id?: string;
-  SearchKey?: string;
-}
-
-interface AdBannersResponse {
-  success: boolean;
-  banners: AdBanner[];
-  error?: string;
-}
-
 interface ManageDocResponse {
   success: boolean;
   unUpadtingManageDocs: DocumentData | null;
@@ -111,6 +99,7 @@ interface CreateOrderFromCheckoutPayload {
   subtotal: number;
   total: number;
 }
+
 
 interface CreateOrderFromCheckoutResponse {
   success: boolean;
@@ -220,30 +209,7 @@ export const resetPassword = async (
   email: string
 ): Promise<ResetPasswordResponse> => {
   try {
-    // Convert input email to lowercase for comparison
-    const inputEmailLower = email.toLowerCase().trim();
-
-    // Get all users and check manually with case-insensitive comparison
-    const usersRef = collection(db, "Users");
-    const querySnapshot = await getDocs(usersRef);
-
-    let userExists = false;
-    querySnapshot.forEach((docSnapshot) => {
-      const userData = docSnapshot.data();
-      // Convert stored email to lowercase and compare
-      if (userData.email && userData.email.toLowerCase() === inputEmailLower) {
-        userExists = true;
-      }
-    });
-    if (!userExists) {
-      return {
-        success: false,
-        error: "No account found with this email address",
-      };
-    }
-
-    // Use original email for Firebase Auth (Firebase handles case-insensitivity)
-    await sendPasswordResetEmail(auth, email);
+    await sendPasswordResetEmail(auth, email.trim());
     return { success: true };
   } catch (error: any) {
     let errorMessage = "An error occurred while sending reset email";
@@ -306,17 +272,15 @@ export const updateUserData = async (
 };
 
 /**
- * Fetch Manage collection
+ * Fetch Manage collection. One document holds home page content, the other store settings.
  */
 export const fetchManageDocs = async (): Promise<ManageDocResponse> => {
   try {
     const snapshot = await getDocs(collection(db, "Manage"));
-    if (snapshot.empty) {
-      return { success: true, unUpadtingManageDocs: null, UpadtingManageDocs: null };
-    }
-    const firstDoc = snapshot.docs[0]?.data() || null;
-    const secoundDoc = snapshot.docs[1]?.data() || null;
-    return { success: true, unUpadtingManageDocs: secoundDoc, UpadtingManageDocs: firstDoc };
+    const docs = snapshot.docs.map((d) => d.data());
+    const home = docs.find((d) => d.Ad || d.TopSelling || d.NewArrival) ?? docs[0] ?? null;
+    const settings = docs.find((d) => d.AvilableCategory || d.RegionFee || d.AvilableRegion) ?? docs[1] ?? null;
+    return { success: true, unUpadtingManageDocs: settings, UpadtingManageDocs: home };
   } catch (error: any) {
     return {
       success: false,
@@ -361,23 +325,64 @@ export const createOrderFromCheckout = async (
   if (!payload?.userId) {
     return { success: false, error: "Missing userId" };
   }
+  const requested = Array.isArray(payload.OrderedProducts) ? payload.OrderedProducts : [];
+  if (!requested.length) {
+    return { success: false, error: "Cart is empty" };
+  }
 
   try {
-    const orderRecord = {
-      userId: String(payload.userId),
-      OrderedProducts: Array.isArray(payload.OrderedProducts) ? payload.OrderedProducts : [],
-      addressSnapshot: payload.addressSnapshot || null,
-      paymentMethod: payload.paymentMethod || "CASH",
-      paymentDetails: payload.paymentDetails ?? null,
-      shippingFee: Number(payload.shippingFee) || 0,
-      subtotal: Number(payload.subtotal) || 0,
-      total: Number(payload.total) || 0,
-      createdAt: new Date(),
-      status: "pending",
-    };
+    const orderRef = doc(collection(db, "Orders"));
+    await runTransaction(db, async (transaction) => {
+      const refs = requested.map((item) => doc(db, "products", String(item.productId)));
+      const snapshots = await Promise.all(refs.map((ref) => transaction.get(ref)));
+      const stockUpdates: { index: number; stock: number }[] = [];
 
-    const docRef = await addDoc(collection(db, "Orders"), orderRecord);
-    return { success: true, orderId: docRef.id };
+      const items = snapshots.map((snap, index) => {
+        const item = requested[index];
+        const product = snap.data();
+        if (!product) {
+          throw new Error(`${item.name || "A product"} is no longer available`);
+        }
+        const quantity = Number(item.quantity) || 1;
+        const allowed = maxAllowedFor(product);
+        if (quantity > allowed) {
+          throw new Error(allowed > 0 ? `Only ${allowed} of ${product.name} can be ordered` : `${product.name} is out of stock`);
+        }
+        if (product.stockQuantity !== undefined) {
+          stockUpdates.push({ index, stock: stockOf(product.stockQuantity) - quantity });
+        }
+        const finalPrice = effectivePriceOf(product.price, product.discount);
+        return {
+          ...item,
+          price: Number(product.price) || 0,
+          discount: Number(product.discount) || 0,
+          finalPrice,
+          quantity,
+          totalItemPrice: finalPrice * quantity,
+        };
+      });
+
+      const subtotal = items.reduce((sum, item) => sum + item.totalItemPrice, 0);
+      if (Math.abs(subtotal - (Number(payload.subtotal) || 0)) > 0.01) {
+        throw new Error("Prices have changed, please review your cart");
+      }
+      const shippingFee = Number(payload.shippingFee) || 0;
+
+      stockUpdates.forEach(({ index, stock }) => transaction.update(refs[index], { stockQuantity: stock }));
+      transaction.set(orderRef, {
+        userId: String(payload.userId),
+        OrderedProducts: items,
+        addressSnapshot: payload.addressSnapshot || null,
+        paymentMethod: payload.paymentMethod || "CASH",
+        paymentDetails: payload.paymentDetails ?? null,
+        shippingFee,
+        subtotal,
+        total: subtotal + shippingFee,
+        createdAt: new Date(),
+        status: "pending",
+      });
+    });
+    return { success: true, orderId: orderRef.id };
   } catch (error: any) {
     return {
       success: false,
@@ -395,13 +400,23 @@ export const checkUsernameExists = async (
   username: string
 ): Promise<boolean> => {
   try {
-    const usersRef = collection(db, "Users");
-    const q = query(usersRef, where("username", "==", username));
-    const querySnapshot = await getDocs(q);
-    return !querySnapshot.empty;
+    const snapshot = await getDoc(doc(db, "usernames", usernameKey(username)));
+    return snapshot.exists();
   } catch (error) {
     console.error("Error checking username:", error);
     return false;
+  }
+};
+
+/** Reserve a username for a user (best effort). */
+export const claimUsername = async (username: string, uid: string, previous?: string): Promise<void> => {
+  try {
+    await setDoc(doc(db, "usernames", usernameKey(username)), { uid });
+    if (previous && usernameKey(previous) !== usernameKey(username)) {
+      await deleteDoc(doc(db, "usernames", usernameKey(previous)));
+    }
+  } catch (error) {
+    console.warn("Could not reserve username:", error);
   }
 };
 
@@ -433,6 +448,10 @@ export const signUp = async (
       emailVerified: user.emailVerified || false,
       ...userData,
     });
+
+    if (userData.username) {
+      await claimUsername(String(userData.username), user.uid);
+    }
 
     // Send verification email
     try {
@@ -525,7 +544,7 @@ export const getProductsByIds = async (ids: string[]): Promise<{
         discount: typeof data.discount === "number" ? data.discount : Number(data.discount) || 0,
         image: typeof data.image === "string" ? data.image : "",
         category: data.category || "",
-        stockQuantity: typeof data.stockQuantity === "number" ? data.stockQuantity : Number(data.stockQuantity) || 100,
+        stockQuantity: stockOf(data.stockQuantity),
         AvilableQuantityBerOeder: typeof data.AvilableQuantityBerOeder === "number"
           ? data.AvilableQuantityBerOeder
           : Number(data.AvilableQuantityBerOeder) || 0,
@@ -707,7 +726,7 @@ export const getProductsPage = async (options: {
       discount: typeof data.discount === "number" ? data.discount : Number(data.discount) || 0,
       image: typeof data.image === "string" ? data.image : "",
       category: data.category || "",
-      stockQuantity: typeof data.stockQuantity === "number" ? data.stockQuantity : Number(data.stockQuantity) || 100,
+      stockQuantity: stockOf(data.stockQuantity),
       AvilableQuantityBerOeder: typeof data.AvilableQuantityBerOeder === "number"
         ? data.AvilableQuantityBerOeder
         : Number(data.AvilableQuantityBerOeder) || 0,
@@ -783,7 +802,7 @@ export const getFilteredProductsPage = async (options: {
       discount: typeof data.discount === "number" ? data.discount : Number(data.discount) || 0,
       image: typeof data.image === "string" ? data.image : "",
       category: data.category || "",
-      stockQuantity: typeof data.stockQuantity === "number" ? data.stockQuantity : Number(data.stockQuantity) || 100,
+      stockQuantity: stockOf(data.stockQuantity),
       AvilableQuantityBerOeder: typeof data.AvilableQuantityBerOeder === "number"
         ? data.AvilableQuantityBerOeder
         : Number(data.AvilableQuantityBerOeder) || 0,
@@ -905,7 +924,7 @@ export const getSearchProductsPage = async (options: {
         discount: Number(d.discount) || 0,
         image: d.image || "",
         category: d.category || "",
-        stockQuantity: Number(d.stockQuantity) || 100,
+        stockQuantity: stockOf(d.stockQuantity),
         AvilableQuantityBerOeder: Number(d.AvilableQuantityBerOeder) || 0,
       };
     });
@@ -947,7 +966,7 @@ export const getSearchProductsPage = async (options: {
       discount: Number(d.discount) || 0,
       image: d.image || "",
       category: d.category || "",
-      stockQuantity: Number(d.stockQuantity) || 100,
+      stockQuantity: stockOf(d.stockQuantity),
       AvilableQuantityBerOeder: Number(d.AvilableQuantityBerOeder) || 0,
     };
   });

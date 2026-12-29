@@ -7,6 +7,7 @@ import { FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View }
 import MiniAlert from '../../../Components/GeneralComponents/MiniAlert';
 import ModernAlert from '../../../Components/GeneralComponents/ModernAlert';
 import { getFilteredProductsPage, getProductById, updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { maxAllowedFor } from '../../../Backend/utils/shop';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import { darkTheme as cardDarkTheme, lightTheme as cardLightTheme } from '../../../Theme/Component/ProductCardTheme';
 import { darkTheme as reviewDarkTheme, lightTheme as reviewLightTheme } from '../../../Theme/Component/ReviewTheme';
@@ -110,15 +111,6 @@ const ProductDetails = () => {
         const priceNum = Number(price) || 0;
         const discountNum = Number(discountPercentage) || 0;
         return Math.floor(priceNum - (priceNum * discountNum) / 100);
-    };
-
-    const getMaxAllowedForProduct = (p = {}) => {
-        const stock = Number(p.stockQuantity);
-        const perOrder = Number(p.AvilableQuantityBerOeder);
-        const validStock = !isNaN(stock) && stock > 0 ? stock : Infinity;
-        const validPerOrder = !isNaN(perOrder) && perOrder > 0 ? perOrder : Infinity;
-        const maxAllowed = Math.min(validStock, validPerOrder);
-        return maxAllowed === Infinity ? (isNaN(stock) ? 9999 : stock) : maxAllowed;
     };
 
     const showAlert1 = (message, type = 'success') => {
@@ -304,7 +296,7 @@ const ProductDetails = () => {
             return;
         }
 
-        const maxAllowed = getMaxAllowedForProduct(normalizedProduct || {});
+        const maxAllowed = maxAllowedFor(normalizedProduct || {});
         const existingEntry = cartEntries.find((entry) => String(entry.productId) === String(productId));
         const nextQuantity = existingEntry ? existingEntry.quantity + 1 : 1;
 

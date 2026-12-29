@@ -5,13 +5,14 @@ import { ActivityIndicator, FlatList, Image, Modal, Pressable, StyleSheet, Text,
 import Icon from 'react-native-vector-icons/Feather';
 import MiniAlert from '../../../Components/GeneralComponents/MiniAlert';
 import { createOrderFromCheckout, getProductsByIds, updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { effectivePriceOf, formatMoney } from '../../../Backend/utils/shop';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import { checkoutDarkTheme, checkoutLightTheme } from '../../../Theme/Cart/checkoutTheme';
 
 const computePricing = (product = {}) => {
   const price = Number(product.price) || 0;
   const discount = Number(product.discount) || 0;
-  const finalPrice = Math.max(0, price - (price * discount / 100));
+  const finalPrice = effectivePriceOf(price, discount);
   return { price, discount, finalPrice };
 };
 
@@ -291,7 +292,7 @@ const Checkout = () => {
           {p.name || 'Product'}
         </Text>
         <Text style={[styles.itemQty, { color: theme.muted }]}>x{qty}</Text>
-        <Text style={[styles.itemPrice, { color: theme.text }]}>{'$' + (finalPrice * qty).toFixed(2)}</Text>
+        <Text style={[styles.itemPrice, { color: theme.text }]}>{formatMoney(finalPrice * qty)}</Text>
       </View>
     );
   };
@@ -420,15 +421,15 @@ const Checkout = () => {
               />
               <View style={styles.summaryRow}>
                 <Text style={[styles.sumLabel, { color: theme.muted }]}>Subtotal</Text>
-                <Text style={[styles.sumVal, { color: theme.text }]}>{'$' + subtotal.toFixed(2)}</Text>
+                <Text style={[styles.sumVal, { color: theme.text }]}>{formatMoney(subtotal)}</Text>
               </View>
               <View style={styles.summaryRow}>
                 <Text style={[styles.sumLabel, { color: theme.muted }]}>Shipping Fees</Text>
-                <Text style={[styles.sumVal, { color: theme.text }]}>{mergedItems.length ? '$' + shippingFee.toFixed(2) : '$0.00'}</Text>
+                <Text style={[styles.sumVal, { color: theme.text }]}>{formatMoney(mergedItems.length ? shippingFee : 0)}</Text>
               </View>
               <View style={styles.summaryRow}>
                 <Text style={[styles.totalLabel, { color: theme.text }]}>Total</Text>
-                <Text style={[styles.totalVal, { color: theme.accentColor }]}>{'$' + total.toFixed(2)}</Text>
+                <Text style={[styles.totalVal, { color: theme.accentColor }]}>{formatMoney(total)}</Text>
               </View>
             </View>
 

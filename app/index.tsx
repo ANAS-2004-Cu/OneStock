@@ -13,15 +13,16 @@ const Index = () => {
       setTimeout(async () => {
         try {
           const manageResponse = await fetchManageDocs();
+          if (!manageResponse.success) throw new Error(manageResponse.error);
           await AsyncStorage.setItem('unUpadtingManageDocs', JSON.stringify(manageResponse.unUpadtingManageDocs));
           await AsyncStorage.setItem('UpadtingManageDocs', JSON.stringify(manageResponse.UpadtingManageDocs));
           await useUserStore.getState().bootstrapAuth();
-          const { isLoggedIn } = useUserStore.getState();
-            router.replace('./Home');
-        } catch (_error) {
+          const { user } = useUserStore.getState();
+          router.replace(user?.isAdmin ? '/admin' : './Home');
+        } catch {
           Alert.alert('Error', 'A connection error occurred. Please try again later.', [{ text: 'OK', onPress: () => BackHandler.exitApp() }], { cancelable: false });
         }
-      }, 5000);
+      }, 2500);
     };
     handleNavigation();
   }, [router]);

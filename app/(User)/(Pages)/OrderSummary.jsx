@@ -3,12 +3,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Stack, router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { formatMoney, normalizeStatus, ORDER_STATUS_META } from '../../../Backend/utils/shop';
 import { darkTheme, lightTheme } from '../../../Theme/Pages/OrderSummaryTheme';
-
-const formatCurrency = (value) => {
-    const numeric = typeof value === 'number' ? value : Number(value) || 0;
-    return `$${numeric.toFixed(2)}`;
-};
 
 const buildAddressLines = (address) => {
     if (!address || typeof address !== 'object') {
@@ -138,7 +134,7 @@ const OrderSummary = () => {
     const total = order.total ?? order.orderTotal ?? 0;
     const paymentDetails = order.paymentDetails || {};
     const walletNumber = paymentDetails.walletnumber || paymentDetails.walletNumber || order.walletPhone || '';
-    const cardNumber = paymentDetails.cardNum || paymentDetails.cardNumber || '';
+    const cardNumber = paymentDetails.cardLast4 || paymentDetails.cardNum || paymentDetails.cardNumber || '';
     const walletLastFour = getLastFourDigits(walletNumber);
     const cardLastFour = getLastFourDigits(cardNumber);
     const paymentDisplay = getPaymentDisplay(order.paymentMethod, walletLastFour, cardLastFour);
@@ -187,6 +183,12 @@ const OrderSummary = () => {
                         <Text style={[styles.detailValue, { color: theme.detailValueColor }]}>{order.createdAt || 'Unknown date'}</Text>
                     </View>
                     <View style={styles.detailRow}>
+                        <Text style={[styles.detailLabel, { color: theme.detailLabelColor }]}>Status</Text>
+                        <Text style={[styles.detailValue, { color: ORDER_STATUS_META[normalizeStatus(order.status)].color }]}>
+                            {ORDER_STATUS_META[normalizeStatus(order.status)].label}
+                        </Text>
+                    </View>
+                    <View style={styles.detailRow}>
                         <Text style={[styles.detailLabel, { color: theme.detailLabelColor }]}>Payment Method</Text>
                         <View style={styles.paymentMethodValue}>
                             <Text style={[styles.detailValue, { color: theme.detailValueColor }]}>{paymentDisplay.label}</Text>
@@ -203,16 +205,16 @@ const OrderSummary = () => {
                     <Text style={[styles.sectionTitle, { color: theme.sectionTitleColor }]}>Payment Summary</Text>
                     <View style={styles.detailRow}>
                         <Text style={[styles.detailLabel, { color: theme.detailLabelColor }]}>Subtotal</Text>
-                        <Text style={[styles.detailValue, { color: theme.detailValueColor }]}>{formatCurrency(subtotal)}</Text>
+                        <Text style={[styles.detailValue, { color: theme.detailValueColor }]}>{formatMoney(subtotal)}</Text>
                     </View>
                     <View style={styles.detailRow}>
                         <Text style={[styles.detailLabel, { color: theme.detailLabelColor }]}>Shipping Fee</Text>
-                        <Text style={[styles.detailValue, { color: theme.detailValueColor }]}>{formatCurrency(shippingFee)}</Text>
+                        <Text style={[styles.detailValue, { color: theme.detailValueColor }]}>{formatMoney(shippingFee)}</Text>
                     </View>
                     <View style={[styles.detailRow, styles.totalRow, { borderTopColor: theme.productBorderColor }]}>
                         <Text style={[styles.detailLabel, styles.totalLabel, { color: theme.totalLabelColor }]}>Total</Text>
                         <Text style={[styles.detailValue, styles.totalValue, { color: theme.totalValueColor }]}>
-                            {formatCurrency(total)}
+                            {formatMoney(total)}
                         </Text>
                     </View>
                 </View>
@@ -263,12 +265,12 @@ const OrderSummary = () => {
                                     <View style={styles.productMetaRow}>
                                         <Text style={[styles.productMeta, { color: theme.productMetaColor }]}>Qty: {quantity}</Text>
                                         <Text style={[styles.productMeta, { color: theme.productMetaColor }]}>
-                                            {formatCurrency(unitPrice)} / unit
+                                            {formatMoney(unitPrice)} / unit
                                         </Text>
                                     </View>
                                     <View style={[styles.productMetaRow, styles.productPriceRow]}>
                                         <Text style={[styles.productSubtotal, { color: theme.productMetaSecondaryColor }]}>
-                                            Subtotal: {formatCurrency(subtotalValue)}
+                                            Subtotal: {formatMoney(subtotalValue)}
                                         </Text>
                                     </View>
                                 </View>

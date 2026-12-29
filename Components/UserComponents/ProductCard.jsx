@@ -4,20 +4,12 @@ import { Dimensions, Image, StyleSheet, Text, TouchableOpacity, View } from 'rea
 import Icon from "react-native-vector-icons/Feather";
 import FAIcon from 'react-native-vector-icons/FontAwesome';
 import { updateUserData } from '../../Backend/Firebase/DBAPI';
+import { maxAllowedFor } from '../../Backend/utils/shop';
 import { useUserStore } from '../../Backend/Zustand/UserStore';
 import { lightTheme } from '../../Theme/Component/ProductCardTheme';
 
 const { width } = Dimensions.get('window');
 const cardWidth = (width / 2) - 24;
-
-const getMaxAllowedForProduct = (product = {}) => {
-  const stock = Number(product.stockQuantity);
-  const perOrder = Number(product.AvilableQuantityBerOeder);
-  const validStock = !isNaN(stock) && stock > 0 ? stock : Infinity;
-  const validPerOrder = !isNaN(perOrder) && perOrder > 0 ? perOrder : Infinity;
-  const maxAllowed = Math.min(validStock, validPerOrder);
-  return maxAllowed === Infinity ? (isNaN(stock) ? 9999 : stock) : maxAllowed;
-};
 
 const ProductCard = ({
   item,
@@ -92,7 +84,7 @@ const ProductCard = ({
 
     const existingQty = getCartQuantity(item.id);
     const newQty = existingQty > 0 ? existingQty + 1 : 1;
-    const maxAllowed = getMaxAllowedForProduct(item);
+    const maxAllowed = maxAllowedFor(item);
 
     if (newQty > maxAllowed) {
       if (!isNaN(Number(item.AvilableQuantityBerOeder))) {
@@ -124,7 +116,7 @@ const ProductCard = ({
   const updateCartQuantity = async (newQuantity) => {
     if (!currentUser) return;
 
-    const maxAllowed = getMaxAllowedForProduct(item);
+    const maxAllowed = maxAllowedFor(item);
     if (newQuantity > maxAllowed) {
       if (!isNaN(Number(item.AvilableQuantityBerOeder)) && maxAllowed === Number(item.AvilableQuantityBerOeder)) {
         showAlert(`Max per order is ${item.AvilableQuantityBerOeder}`, 'error');
@@ -167,7 +159,7 @@ const ProductCard = ({
 
   const renderCartButton = () => {
     const quantity = getCartQuantity(item.id);
-    const maxAllowed = getMaxAllowedForProduct(item);
+    const maxAllowed = maxAllowedFor(item);
     const disablePlus = quantity >= maxAllowed;
 
     if (!isInStock) {

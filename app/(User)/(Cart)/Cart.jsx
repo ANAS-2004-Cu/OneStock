@@ -1,46 +1,19 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Alert, FlatList, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
 import { getProductsByIds, updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { effectivePriceOf, formatMoney, maxAllowedFor } from '../../../Backend/utils/shop';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import MiniAlert from '../../../Components/GeneralComponents/MiniAlert';
 import { cartDarkTheme, cartLightTheme } from '../../../Theme/Cart/cartTheme';
 
 const computeProductPricing = (product = {}) => {
   const base = Number(product.price) || 0;
-  let discountPercent = 0;
-  let discounted = base;
-
-  if (product.discountPrice !== undefined && product.discountPrice !== null) {
-    const dp = Number(product.discountPrice);
-    if (!isNaN(dp) && dp >= 0 && dp <= base) {
-      discounted = dp;
-      discountPercent = base > 0 ? Math.round((1 - discounted / base) * 100) : 0;
-    }
-  } else {
-    const perc = product.discount ?? product.discountPercent ?? product.offerPercentage ?? product.off ?? product.percentageOff;
-    if (perc !== undefined && perc !== null) {
-      const pNum = Number(perc);
-      if (!isNaN(pNum) && pNum > 0 && pNum < 100) {
-        discountPercent = pNum;
-        discounted = base * (1 - pNum / 100);
-      }
-    }
-  }
-  discounted = Math.max(0, discounted);
+  const discountPercent = Math.min(Math.max(Number(product.discount) || 0, 0), 100);
+  const discounted = effectivePriceOf(base, discountPercent);
   return { base, discounted, discountPercent };
-};
-
-// Helper: compute maximum allowed purchase quantity for a product
-const getMaxAllowedForProduct = (product = {}) => {
-  const stock = Number(product.stockQuantity);
-  const perOrder = Number(product.AvilableQuantityBerOeder);
-  const validStock = !isNaN(stock) && stock > 0 ? stock : Infinity;
-  const validPerOrder = !isNaN(perOrder) && perOrder > 0 ? perOrder : Infinity;
-  const maxAllowed = Math.min(validStock, validPerOrder);
-  return maxAllowed === Infinity ? (isNaN(stock) ? 9999 : stock) : maxAllowed;
 };
 
 const CartPage = () => {
@@ -95,11 +68,11 @@ const CartPage = () => {
     return [...cartProductIds].sort().join(',');
   }, [cartProductIds]);
 
-  useEffect(() => {
-    loadTheme();
-    const interval = setInterval(loadTheme, 1000);
-    return () => clearInterval(interval);
-  }, [loadTheme]);
+  useFocusEffect(
+    useCallback(() => {
+      loadTheme();
+    }, [loadTheme])
+  );
 
   useEffect(() => {
     let active = true;
@@ -146,7 +119,7 @@ const CartPage = () => {
     const target = cartEntries.find((c) => String(c.productId) === String(productId));
     if (!target) return;
     const product = products.find((p) => String(p.id) === String(productId)) || {};
-    const maxAllowed = getMaxAllowedForProduct(product);
+    const maxAllowed = maxAllowedFor(product);
     const currentQty = target?.quantity || 1;
     let desired = currentQty + delta;
 
@@ -226,12 +199,6 @@ const CartPage = () => {
     return sum + discounted * qty;
   }, 0);
 
-  const formatPrice = (n) => {
-    const num = Number(n);
-    const safe = isNaN(num) ? 0 : num;
-    return '$' + safe.toFixed(2);
-  };
-
   const handleCheckout = () => {
     if (!mergedItems.length) {
       showAlert('Cart is empty', 'error');
@@ -245,7 +212,7 @@ const CartPage = () => {
     const p = item.product || {};
     const { base, discounted, discountPercent } = computeProductPricing(p);
     const hasDiscount = discountPercent > 0 && discounted < base;
-    const maxAllowed = getMaxAllowedForProduct(p);
+    const maxAllowed = maxAllowedFor(p);
     const disablePlus = qty >= maxAllowed;
     const disableMinus = qty <= 1;
     const totalPrice = discounted * qty;
@@ -281,16 +248,16 @@ const CartPage = () => {
           <View style={styles.priceRow}>
             <View>
               <Text style={[styles.itemPrice, { color: theme.accentColor }]}>
-                {formatPrice(totalPrice)}
+                {formatMoney(totalPrice)}
               </Text>
               {hasDiscount && (
                 <Text style={[styles.originalPrice, { color: theme.inputPlaceholder }]}>
-                  {formatPrice(originalTotal)}
+                  {formatMoney(originalTotal)}
                 </Text>
               )}
             </View>
             <Text style={[styles.perItemPrice, { color: theme.inputPlaceholder }]}>
-              {formatPrice(discounted)} / Piece
+              {formatMoney(discounted)} / Piece
             </Text>
           </View>
           <View style={styles.qtyRow}>
@@ -364,7 +331,7 @@ const CartPage = () => {
             <View style={[styles.footer, { backgroundColor: theme.cardBackground, shadowColor: theme.searchBarShadow }]}>
               <View style={[styles.totalRow, { marginTop: 4 }]}>
                 <Text style={[styles.grandLabel, { color: theme.text }]}>Total</Text>
-                <Text style={[styles.grandValue, { color: theme.accentColor }]}>{formatPrice(grandTotal)}</Text>
+                <Text style={[styles.grandValue, { color: theme.accentColor }]}>{formatMoney(grandTotal)}</Text>
               </View>
               <TouchableOpacity
                 style={[styles.checkoutBtn, { backgroundColor: theme.accentColor }]}

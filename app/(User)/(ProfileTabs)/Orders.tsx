@@ -14,6 +14,7 @@ import {
     View,
 } from 'react-native';
 import { fetchUserOrders } from '../../../Backend/Firebase/DBAPI';
+import { formatMoney, normalizeStatus, ORDER_STATUS_META, OrderStatus } from '../../../Backend/utils/shop';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import { darkTheme, lightTheme } from '../../../Theme/ProfileTabs/OrdersTheme';
 
@@ -40,6 +41,7 @@ interface Product {
 
 interface Order {
   id: string;
+  status: OrderStatus;
   createdAt: FirestoreTimestamp | string | number | Date | null;
   OrderedProducts: Product[];
   orderTotal: number;
@@ -238,7 +240,7 @@ const Orders = () => {
 
             <View style={styles.priceQuantityRow}>
               <Text style={[styles.regularPrice, { color: theme.priceColor }]}>
-                ${unitPrice.toFixed(2)}
+                {formatMoney(unitPrice)}
               </Text>
 
               <View style={[styles.quantityBadge, { backgroundColor: theme.quantityBadgeBackground }]}>
@@ -249,7 +251,7 @@ const Orders = () => {
             </View>
 
             <Text style={[styles.subtotalText, { color: theme.subtotalValueColor }]}>
-              Subtotal: ${itemSubtotal.toFixed(2)}
+              Subtotal: {formatMoney(itemSubtotal)}
             </Text>
           </View>
         </View>
@@ -270,14 +272,14 @@ const Orders = () => {
           </Text>
           <View style={styles.orderMetaRow}>
             <View style={[styles.orderStatusContainer, { backgroundColor: theme.orderStatusBackground }]}>
-              <Ionicons name="checkmark-circle" size={16} color={theme.iconColorSuccess} />
-              <Text style={[styles.orderStatusText, { color: theme.textSuccess }]}>Delivered</Text>
+              <Ionicons name={ORDER_STATUS_META[item.status].icon as IoniconName} size={16} color={ORDER_STATUS_META[item.status].color} />
+              <Text style={[styles.orderStatusText, { color: ORDER_STATUS_META[item.status].color }]}>{ORDER_STATUS_META[item.status].label}</Text>
             </View>
             {renderPaymentMethodBadge(item.paymentMethod)}
           </View>
         </View>
         <Text style={[styles.orderTotal, { color: theme.subtotalValueColor }]}>
-          Total: ${item.orderTotal.toFixed(2)}
+          Total: {formatMoney(item.orderTotal)}
         </Text>
       </View>
 
@@ -350,6 +352,7 @@ const Orders = () => {
 
           return {
             id: order.id || `order_${index}`,
+            status: normalizeStatus(order.status),
             createdAt: order.createdAt ?? null,
             OrderedProducts: mappedProducts,
             addressSnapshot: order.addressSnapshot || null,
@@ -364,7 +367,7 @@ const Orders = () => {
         });
 
         const sortedOrders = [...ordersData].sort((a, b) => toTimestampMs(b.createdAt) - toTimestampMs(a.createdAt));
-        const totalSpentValue = sortedOrders.reduce((acc: number, order: Order) => acc + order.orderTotal, 0);
+        const totalSpentValue = sortedOrders.reduce((acc: number, order: Order) => acc + (order.status === 'cancelled' ? 0 : order.orderTotal), 0);
 
         if (isMounted) {
           setOrders(sortedOrders);
@@ -428,7 +431,7 @@ const Orders = () => {
               <View style={styles.summaryItem}>
                 <FontAwesome name="dollar" size={20} color={theme.iconColorSuccess} />
                 <Text style={[styles.summaryText, { color: theme.textPrimary }]}>
-                  Total: ${totalSpent.toFixed(2)}
+                  Total: {formatMoney(totalSpent)}
                 </Text>
               </View>
             </View>

@@ -68,7 +68,6 @@ const Settings = () => {
     const user = useUserStore((state) => state.user);
     const isLoggedIn = useUserStore((state) => state.isLoggedIn);
     const setUser = useUserStore((state) => state.setUser);
-    const [notifications, setNotifications] = useState(true);
     const [darkMode, setDarkMode] = useState(false);
     const [theme, setTheme] = useState(lightTheme);
     const [themeVersion, setThemeVersion] = useState(0);
@@ -208,23 +207,6 @@ const Settings = () => {
     };
 
     const appSettings = [
-        {
-            icon: "notifications-outline" as const,
-            title: "Notifications",
-            subtitle: "Coming soon",
-            rightComponent: (
-                <Switch
-                    value={false}
-                    disabled={true}
-                    trackColor={{
-                        false: theme.colors.switch.track.inactive,
-                        true: theme.colors.switch.track.active
-                    }}
-                    thumbColor={theme.colors.switch.thumb.inactive}
-                />
-            ),
-            showArrow: false,
-        },
         {
             icon: "moon-outline" as const,
             title: "Dark Mode",

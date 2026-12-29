@@ -73,6 +73,7 @@ export const useUserStore = create<UserStore>()(
           user: userData ? ensureUserAddresses(userData) : null
         }),
       bootstrapAuth: async () => {
+        await auth.authStateReady();
         const currentUser = auth.currentUser;
 
         if (!currentUser) {
@@ -82,6 +83,12 @@ export const useUserStore = create<UserStore>()(
 
         try {
           const userData = await getUserData(currentUser.uid);
+
+          if (userData?.isBlocked) {
+            await auth.signOut();
+            set({ user: null, isLoggedIn: false, isBootstrapped: true });
+            return;
+          }
 
           if (userData) {
             set({
@@ -93,7 +100,7 @@ export const useUserStore = create<UserStore>()(
           }
 
           set({ user: null, isLoggedIn: false, isBootstrapped: true });
-        } catch (error) {
+        } catch {
           set({ user: null, isLoggedIn: false, isBootstrapped: true });
         }
       },

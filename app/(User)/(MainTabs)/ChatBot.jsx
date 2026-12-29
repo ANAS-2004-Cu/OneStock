@@ -7,10 +7,17 @@ import { ActivityIndicator, FlatList, Image, StyleSheet, Text, TextInput, Toucha
 import Icon from 'react-native-vector-icons/Ionicons';
 import { useUserStore } from "../../../Backend/Zustand/UserStore";
 import { darkTheme, lightTheme } from '../../../Theme/Tabs/ChatBotTheme';
-// import context from '../ChatBot/context';
 
 const GOOGLE_API_KEY = process.env.EXPO_PUBLIC_GOOGLE_API_KEY;
-const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GOOGLE_API_KEY}`;
+const GEMINI_MODEL = process.env.EXPO_PUBLIC_GEMINI_MODEL || 'gemini-3.6-flash';
+const GEMINI_API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+
+const SYSTEM_PROMPT = `You are the customer support assistant of OneStock, an online store in Egypt.
+Answer briefly, in the language of the customer (Egyptian Arabic or English).
+Facts: delivery takes 1-3 working days in Cairo and Giza. Support is available daily 10am-8pm except Friday.
+Returns are accepted within 14 days if the item is in its original condition.
+Payment methods: cash on delivery, bank card, mobile wallet. Orders can be changed only before shipping, via support (WhatsApp +201032672532).
+Order status is shown in Profile > Orders. If you don't know something, say so and suggest contacting support.`;
 
 const suggestions = [
   "What's your return and exchange policy?",
@@ -30,13 +37,6 @@ export default function GeminiChat() {
   const [showSuggestions, setShowSuggestions] = useState(true);
   const [theme, setTheme] = useState(lightTheme);
   const [themeVersion, setThemeVersion] = useState(0);
-  const context =  [
-  { question: 'ما هي مواعيد الشحن؟', answer: 'الشحن بيتم خلال 1 إلى 3 أيام عمل داخل القاهرة والجيزة.' },
-  { question: 'ما هي مواعيد العمل؟', answer: 'إحنا متاحين كل يوم من 10 صباحًا حتى 8 مساءً، ماعدا يوم الجمعة.' },
-  { question: 'هل يمكنني استرجاع المنتج؟', answer: 'نعم، يمكنك استرجاع المنتج في غضون 14 يومًا من تاريخ الاستلام بشرط أن يكون في حالته الأصلية.' },
-  { question: 'ما هي طرق الدفع المتاحة؟', answer: 'نقبل الدفع عبر البطاقة الائتمانية، PayPal، والدفع عند الاستلام.' },
-  { question: 'هل يمكنني تعديل طلبي؟', answer: 'يمكنك تعديل طلبك قبل أن يتم شحنه، تواصل معنا عبر الدعم الفني.' },
-];
   const loadTheme = useCallback(() => {
     let isActive = true;
 
@@ -62,43 +62,45 @@ export default function GeminiChat() {
 
   useFocusEffect(loadTheme);
 
-  const sendMessage = async () => {
-    if (!input.trim()) return;
+  const sendMessage = async (text = input) => {
+    const question = text.trim();
+    if (!question || loading) return;
 
-    const userMessage = { role: 'user', content: input };
+    const userMessage = { role: 'user', content: question };
     const updatedMessages = [...messages, userMessage];
     setMessages(updatedMessages);
     setInput('');
-    setLoading(true);
     setShowSuggestions(false);
 
+    if (!GOOGLE_API_KEY) {
+      setMessages([...updatedMessages, { role: 'assistant', content: 'The assistant is not configured yet. Please contact support.' }]);
+      return;
+    }
+    setLoading(true);
+
     try {
-      const contents = [
-        ...context.map(item => ({
-          role: 'model',
-          parts: [{ text: item.answer }]
-        })),
-        {
-          role: 'user',
-          parts: [{ text: input }]
-        }
-      ];
+      const contents = updatedMessages.map((message) => ({
+        role: message.role === 'user' ? 'user' : 'model',
+        parts: [{ text: message.content }]
+      }));
 
       const response = await axios.post(GEMINI_API_URL, {
-        contents: contents
+        systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+        contents
       }, {
         headers: {
-          'Content-Type': 'application/json'
+          'Content-Type': 'application/json',
+          'x-goog-api-key': GOOGLE_API_KEY
         }
       });
 
       const botReply = response.data?.candidates?.[0]?.content?.parts?.[0]?.text || 'No response';
 
       setMessages([...updatedMessages, { role: 'assistant', content: botReply }]);
-    } catch (error) {
+    } catch {
       setMessages([...updatedMessages, {
         role: 'assistant',
-        content: 'Error connecting to Google Gemini'
+        content: 'Could not reach the assistant. Please try again.'
       }]);
     } finally {
       setLoading(false);
@@ -106,8 +108,7 @@ export default function GeminiChat() {
   };
 
   const handleSuggestionPress = (text) => {
-    setInput(text);
-    sendMessage();
+    sendMessage(text);
   };
 
   const renderItem = ({ item }) => (
@@ -178,7 +179,7 @@ export default function GeminiChat() {
         ) : (
           <TouchableOpacity
             style={[styles.sendButton, theme.sendButton]}
-            onPress={sendMessage}
+            onPress={() => sendMessage()}
             disabled={!input.trim()}
           >
             <Icon name="send" size={24} color={theme.sendIcon.color} />

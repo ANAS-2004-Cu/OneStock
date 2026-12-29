@@ -14,6 +14,7 @@ import {
 import DeleteModal from '../../../Components/GeneralComponents/DeleteModal';
 import MiniAlert from '../../../Components/GeneralComponents/MiniAlert';
 import { getProductById, updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { effectivePriceOf, formatMoney } from '../../../Backend/utils/shop';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
 import { darkTheme, lightTheme } from '../../../Theme/ProfileTabs/WishlistTheme';
 
@@ -59,13 +60,8 @@ const Wishlist = () => {
     }
   }, []);
 
-  const formatPrice = (price?: number) => {
-    const normalizedPrice = typeof price === 'number' ? price : 0;
-    return normalizedPrice.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",") || '0';
-  };
-
   const calculateDiscountedPrice = (price: number = 0, discount = 0) =>
-    discount > 0 ? price - (price * discount / 100) : price;
+    effectivePriceOf(price, discount);
 
   const removeFromFavorites = async () => {
     if (!selectedProduct?.id || !userId || !user) return;
@@ -105,15 +101,15 @@ const Wishlist = () => {
         {hasDiscount ? (
           <>
             <View style={theme.styles.priceRow}>
-              <Text style={theme.styles.originalPrice}>{formatPrice(basePrice)} EGP</Text>
+              <Text style={theme.styles.originalPrice}>{formatMoney(basePrice)}</Text>
               <View style={theme.styles.discountTag}>
                 <Text style={theme.styles.discountValue}>-{item.discount}%</Text>
               </View>
             </View>
-            <Text style={theme.styles.discountedPrice}>{formatPrice(discountedPrice)} EGP</Text>
+            <Text style={theme.styles.discountedPrice}>{formatMoney(discountedPrice)}</Text>
           </>
         ) : (
-          <Text style={theme.styles.regularPrice}>{formatPrice(basePrice)} EGP</Text>
+          <Text style={theme.styles.regularPrice}>{formatMoney(basePrice)}</Text>
         )}
       </View>
     );

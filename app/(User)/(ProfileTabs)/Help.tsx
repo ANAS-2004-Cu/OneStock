@@ -76,7 +76,6 @@ const Help = () => {
   const helpTopics = [
     { icon: 'person-outline', title: 'Account Information', subtitle: 'Manage your account, Update Data', route: './EditProfile' },
     { icon: 'key-outline', title: 'Password & Login Issues', subtitle: 'Reset & Update Password', route: '../../(Authentication)/ForgetPass' },
-    { icon: 'mail-outline', title: 'Change Email Address', subtitle: 'Not working, future update', route: '../../(Authentication)/ChangeEmail' },
     { icon: 'location-outline', title: 'Address', subtitle: 'Manage your saved addresses', route: './Address' },
     { icon: 'cube-outline', title: 'Orders & Tracking', subtitle: 'Track your order, shipping updates', route: './Orders' }
   ];
@@ -90,11 +89,6 @@ const Help = () => {
       }
     } catch {
       showAlert("Please login to access this feature.", 'error');
-      return;
-    }
-
-    if (route === '../../(Authentication)/ChangeEmail') {
-      showAlert("This feature is not available yet.", 'error');
       return;
     }
 

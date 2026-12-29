@@ -4,7 +4,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
 import { ActivityIndicator, Dimensions, Linking, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import Icon from 'react-native-vector-icons/FontAwesome';
-import { getUserData, signIn } from '../../Backend/Firebase/DBAPI';
+import { getUserData, signIn, signOutUser } from '../../Backend/Firebase/DBAPI';
 import { useUserStore } from '../../Backend/Zustand/UserStore';
 import MiniAlert from '../../Components/GeneralComponents/MiniAlert';
 import { darkTheme, lightTheme } from '../../Theme/Auth/LoginTheme';
@@ -12,7 +12,6 @@ import { darkTheme, lightTheme } from '../../Theme/Auth/LoginTheme';
 const Login = () => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [showpass, setshowpass] = useState(true);
   const [alertMsg, setAlertMsg] = useState(null);
@@ -59,9 +58,7 @@ const Login = () => {
   };
 
   const signin = async () => {
-    setError('');
     if (!email || !password) {
-      setError('Please fill all fields');
       showAlert('Please write email and password', 'error');
       return;
     }
@@ -77,6 +74,7 @@ const Login = () => {
         if (userData) {
           // Check if account is blocked before saving
           if (userData?.isBlocked === true) {
+            await signOutUser();
             showAlert('This Account is Blocked , Contact With Customer Service', 'error');
             setShowCustomerService(true);
           }
@@ -84,19 +82,16 @@ const Login = () => {
             // Only save and login if account is not blocked
             await AsyncStorage.setItem('LoginID', userId);
             useUserStore.getState().login(userData);
-            router.replace('../(User)/(MainTabs)/Home');
+            router.replace(userData.isAdmin ? '/admin' : '../(User)/(MainTabs)/Home');
           }
         } else {
-          setError('User not found.');
           showAlert('User not found', 'error');
         }
       } else {
-        setError(result.error);
         showAlert(result.error, 'error');
       }
 
-    } catch (error) {
-      setError('An unexpected error occurred');
+    } catch {
       showAlert('An unexpected error occurred', 'error');
     }
     setLoading(false);
@@ -173,40 +168,6 @@ const Login = () => {
       alignItems: 'center',
       marginTop: Dimensions.get('window').height * 0.01,
     },
-    button1: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      width: '95%',
-      height: 53,
-      borderRadius: 100,
-      borderWidth: 1,
-      borderColor: theme.borderColor,
-      justifyContent: 'center',
-      backgroundColor: theme.secondaryButton,
-      position: 'relative',
-      marginTop: Dimensions.get('window').height * 0.01,
-    },
-    button1a: {
-      flexDirection: 'row',
-      alignItems: 'center',
-      width: '95%',
-      height: 53,
-      borderRadius: 100,
-      borderWidth: 1,
-      borderColor: theme.borderColor,
-      justifyContent: 'center',
-      backgroundColor: theme.secondaryButton,
-      position: 'relative',
-      marginTop: Dimensions.get('window').height * 0.06,
-    },
-    button1text: {
-      color: theme.primaryText,
-      fontWeight: 'bold',
-    },
-    buttonText: {
-      color: theme.primaryText,
-      fontWeight: 'bold',
-    },
     text: {
       marginTop: Dimensions.get('window').height * 0.02,
       color: theme.primaryText,
@@ -224,21 +185,6 @@ const Login = () => {
       justifyContent: 'flex-start',
       alignItems: 'flex-start',
       marginTop: Dimensions.get('window').height * 0.005,
-    },
-    icon: {
-      position: 'absolute',
-      left: '3%',
-      color: theme.iconColor,
-    },
-    faceicon: {
-      position: 'absolute',
-      left: '3%',
-      borderRadius: 50,
-      width: 35,
-      height: 35,
-      backgroundColor: theme.facebookBackground,
-      textAlign: 'center',
-      textAlignVertical: 'center',
     },
     loadingOverlay: {
       position: 'absolute',
@@ -364,15 +310,6 @@ const Login = () => {
           </TouchableOpacity>
         </View>
 
-        <TouchableOpacity style={dynamicStyles.button1}>
-          <FontAwesome name='google' size={30} style={dynamicStyles.icon}></FontAwesome>
-          <Text style={dynamicStyles.button1text}>Continue With Google</Text>
-        </TouchableOpacity>
-
-        <TouchableOpacity style={dynamicStyles.button1}>
-          <FontAwesome name='facebook' color='white' size={25} style={dynamicStyles.faceicon}></FontAwesome>
-          <Text style={dynamicStyles.button1text}>Continue With Facebook</Text>
-        </TouchableOpacity>
       </View>
 
       {showCustomerService && (
