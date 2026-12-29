@@ -46,3 +46,8 @@ app-example
 .firebase/
 *-debug.log
 .env
+
+# migration secrets
+users.json
+*serviceAccount*.json
+*-firebase-adminsdk-*.json
