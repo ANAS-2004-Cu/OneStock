@@ -14,11 +14,10 @@ Optional `.env` values: `EXPO_PUBLIC_GOOGLE_API_KEY` (chat assistant), `EXPO_PUB
 
 ## Firebase setup (once)
 
-1. Review `firestore.rules`, then deploy it with the indexes. This **replaces** the project's current rules, and older apps
-   using the same project may stop working:
+1. Review `firestore.rules`, then deploy it with the indexes. This **replaces** the current rules of the project.
 
    ```bash
-   npx firebase-tools deploy --only firestore --project cs-303-a525a
+   npx firebase-tools deploy --only firestore --project onestock-69dc0
    ```
 
 2. In the Firebase console set `isAdmin: true` on your own document in `Users`.

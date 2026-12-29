@@ -7,12 +7,12 @@ import { Platform } from 'react-native';
 
 // Centralized Firebase initialization
 const firebaseConfig = {
-  apiKey: "AIzaSyAg3mV79kZOYINI_OB7wcOGE3ek5QXE0yg",
-  authDomain: "cs-303-a525a.firebaseapp.com",
-  projectId: "cs-303-a525a",
-  storageBucket: "cs-303-a525a.firebasestorage.app",
-  messagingSenderId: "625620482602",
-  appId: "1:625620482602:web:437c2e4902ea95545d2153"
+  apiKey: "AIzaSyC6pg3XjHDO_oMbZVMyBKurBRQLBZxI3AM",
+  authDomain: "onestock-69dc0.firebaseapp.com",
+  projectId: "onestock-69dc0",
+  storageBucket: "onestock-69dc0.firebasestorage.app",
+  messagingSenderId: "817285736714",
+  appId: "1:817285736714:web:3d0e1fccd56283fe34b2f3"
 };
 
 // Set to e.g. "127.0.0.1" to develop against the local Firebase emulators.
