@@ -1,0 +1,15 @@
+# A new APK. Started by hand only, because free builds are limited:
+#   npx eas-cli workflow:run build-android.yml
+# Needed after adding a native library or changing icons/permissions; bump "version" in app.json first.
+name: Build Android APK
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  apk:
+    name: Android APK
+    type: build
+    params:
+      platform: android
+      profile: preview

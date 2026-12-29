@@ -33,6 +33,7 @@ On Windows PowerShell use `npm.cmd` / `npx.cmd`.
 | [`scripts/`](scripts/README.md) | One-off maintenance scripts |
 | [`docs/`](docs/) | Guides |
 | `assets/` | Images |
+| `.eas/workflows/` | Automatic website deploy and updates |
 | `firestore.rules`, `firestore.indexes.json` | Database security and indexes |
 
 ## Documentation

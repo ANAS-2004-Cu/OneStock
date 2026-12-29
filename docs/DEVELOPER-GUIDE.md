@@ -33,7 +33,7 @@
 اعرض أسماء الأسرار المتسجلة: `npx.cmd wrangler secret list`
 
 ### إعدادات السيرفر العادية (`server/wrangler.toml`)
-`FIREBASE_PROJECT_ID`، `GEMINI_MODEL`، `GEMINI_FALLBACK_MODEL`، `SUPPORT_PHONE`. بعد أي تعديل: `npx.cmd wrangler deploy`.
+`FIREBASE_PROJECT_ID`، `GEMINI_MODEL`، `GEMINI_FALLBACK_MODEL`، `GEMINI_THINKING` (سرعة الرد)، `SUPPORT_PHONE`. بعد أي تعديل: `npx.cmd wrangler deploy`.
 
 `apiKey` بتاع Firebase اللي في `config.ts` **مش سر**؛ الحماية من `firestore.rules`.
 

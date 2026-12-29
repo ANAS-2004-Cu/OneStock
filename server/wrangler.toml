@@ -4,8 +4,11 @@ compatibility_date = "2026-09-01"
 
 [vars]
 FIREBASE_PROJECT_ID = "onestock-69dc0"
-GEMINI_MODEL = "gemini-3.6-flash"
-GEMINI_FALLBACK_MODEL = "gemini-3.5-flash-lite"
+# Flash-Lite answers fastest. Use gemini-3.6-flash first if you prefer better answers over speed.
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+GEMINI_FALLBACK_MODEL = "gemini-3.6-flash"
+# How much the model reasons before answering: minimal (fastest), low, medium, high.
+GEMINI_THINKING = "minimal"
 SUPPORT_PHONE = "+201032672532"
 
 # Secrets (never written here):  wrangler secret put SERVICE_ACCOUNT

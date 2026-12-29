@@ -1,0 +1,36 @@
+# Runs on every push to main that changes the app: publishes the website and sends
+# the new JavaScript to installed Android builds (over the air). See docs/DEPLOYMENT.md.
+name: Deploy app
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - 'src/**'
+      - 'shared/**'
+      - 'assets/**'
+      - 'app.json'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'babel.config.js'
+      - 'metro.config.js'
+      - 'tsconfig.json'
+
+concurrency:
+  group: ${{ workflow.filename }}-${{ github.ref }}
+  cancel_in_progress: true
+
+jobs:
+  web:
+    name: Website
+    type: deploy
+    params:
+      prod: true
+
+  update:
+    name: Over-the-air update
+    type: update
+    environment: preview
+    params:
+      channel: preview
+      platform: android

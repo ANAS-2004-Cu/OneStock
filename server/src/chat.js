@@ -87,14 +87,40 @@ const context = (store, question) => {
   ].join('\n');
 };
 
-const ask = async (env, model, system, messages) => fetch(`${(isEmulator(env) && env.GEMINI_URL) || 'https://generativelanguage.googleapis.com'}/v1beta/models/${model}:generateContent`, {
+const MODEL_TIMEOUT = 15_000;
+
+const ask = (env, model, system, messages, thinkingLevel) => fetch(`${(isEmulator(env) && env.GEMINI_URL) || 'https://generativelanguage.googleapis.com'}/v1beta/models/${model}:generateContent`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json', 'x-goog-api-key': env.GEMINI_API_KEY },
+  signal: AbortSignal.timeout(MODEL_TIMEOUT),
   body: JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: messages.map((m) => ({ role: m.role === 'user' ? 'user' : 'model', parts: [{ text: String(m.content ?? '').slice(0, 1000) }] })),
+    // Support answers need little reasoning, and thinking is what makes replies slow.
+    ...(thinkingLevel ? { generationConfig: { thinkingConfig: { thinkingLevel } } } : {}),
   }),
 });
+
+/**
+ * Model names and their thinking levels change over time: a refused level is retried without it,
+ * and a refused or slow model falls back to the second one.
+ */
+const generate = async (env, system, messages) => {
+  const level = env.GEMINI_THINKING?.toUpperCase();
+  for (const model of [env.GEMINI_MODEL, env.GEMINI_FALLBACK_MODEL].filter(Boolean)) {
+    const started = Date.now();
+    try {
+      let response = await ask(env, model, system, messages, level);
+      if (response.status === 400 && level) response = await ask(env, model, system, messages);
+      console.log('Gemini', model, response.status, `${Date.now() - started}ms`);
+      if (response.ok) return await response.json();
+      console.error((await response.text()).slice(0, 300));
+    } catch (error) {
+      console.error('Gemini', model, error?.name, `${Date.now() - started}ms`);
+    }
+  }
+  throw new HttpError(502, 'Could not reach the assistant. Please try again.');
+};
 
 /** Answers with real store data. The Gemini key stays on the server. */
 export const chat = async (request, env, body) => {
@@ -104,19 +130,13 @@ export const chat = async (request, env, body) => {
   if (!messages.length) throw new HttpError(400, 'Empty message');
 
   const db = firestore(env);
-  const store = await loadStore(db);
+  const started = Date.now();
+  const [store, customer] = await Promise.all([loadStore(db), customerFacts(env, db, request)]);
+  console.log('Store data', `${Date.now() - started}ms`);
   const question = messages.filter((m) => m.role === 'user').slice(-2).map((m) => String(m.content ?? '')).join(' ');
-  const system = `${RULES}\nWhatsApp of support: ${env.SUPPORT_PHONE}\n\n${context(store, question)}\n\n${await customerFacts(env, db, request)}`;
+  const system = `${RULES}\nWhatsApp of support: ${env.SUPPORT_PHONE}\n\n${context(store, question)}\n\n${customer}`;
 
-  // Model names change over time: fall back to the second one if the first is refused.
-  let response;
-  for (const model of [env.GEMINI_MODEL, env.GEMINI_FALLBACK_MODEL].filter(Boolean)) {
-    response = await ask(env, model, system, messages);
-    if (response.ok) break;
-    console.error('Gemini', model, response.status, (await response.text()).slice(0, 300));
-  }
-  if (!response?.ok) throw new HttpError(502, 'Could not reach the assistant. Please try again.');
-  const data = await response.json();
+  const data = await generate(env, system, messages);
   const reply = data?.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('').trim() || 'No response';
   const products = store.products.filter((p) => p.name && reply.includes(p.name)).slice(0, 4).map(({ id, name, price }) => ({ id, name, price }));
   return { reply, products };
