@@ -52,15 +52,25 @@ export const accessToken = async (env) => {
   return cached.token;
 };
 
-export const deleteAuthUser = async (env, uid) => {
+const identity = async (env, method, body) => {
   const host = isEmulator(env) ? `http://${env.EMULATOR_HOST}:9099/identitytoolkit.googleapis.com` : 'https://identitytoolkit.googleapis.com';
-  const response = await fetch(`${host}/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts:delete`, {
+  const response = await fetch(`${host}/v1/projects/${env.FIREBASE_PROJECT_ID}/accounts:${method}`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${await accessToken(env)}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ localId: uid }),
+    body: JSON.stringify(body),
   });
-  if (response.ok) return;
-  const data = await response.json().catch(() => ({}));
+  return { ok: response.ok, data: await response.json().catch(() => ({})) };
+};
+
+/** When the account was registered, from Firebase Auth (the profile's date can be edited by its owner). */
+export const accountCreatedAt = async (env, uid) => {
+  const { ok, data } = await identity(env, 'lookup', { localId: [uid] });
+  if (!ok) throw new Error(`Could not read the account: ${data?.error?.message}`);
+  return Number(data.users?.[0]?.createdAt) || Date.now();
+};
+
+export const deleteAuthUser = async (env, uid) => {
+  const { ok, data } = await identity(env, 'delete', { localId: uid });
   // Already gone: a repeated request must still be able to clean up the data.
-  if (data?.error?.message !== 'USER_NOT_FOUND') throw new Error(`Could not delete the account: ${data?.error?.message}`);
+  if (!ok && data?.error?.message !== 'USER_NOT_FOUND') throw new Error(`Could not delete the account: ${data?.error?.message}`);
 };

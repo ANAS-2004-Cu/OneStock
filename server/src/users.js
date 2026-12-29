@@ -1,4 +1,5 @@
 import { deleteAuthUser, HttpError } from './google.js';
+import { releaseWrites } from './coupons.js';
 import { restockWrites } from './orders.js';
 
 const RECENT_LOGIN_SECONDS = 10 * 60;
@@ -20,7 +21,8 @@ export const deleteUser = async (env, db, claims, body) => {
   // Orders stay for the sales records, without anything that identifies the person.
   await db.transaction(async (tx) => {
     const orders = await db.where('Orders', 'userId', uid, tx);
-    const writes = await restockWrites(db, orders.filter((o) => o.data.status === 'pending').map((o) => o.data), tx);
+    const pending = orders.filter((o) => o.data.status === 'pending').map((o) => o.data);
+    const writes = [...(await restockWrites(db, pending, tx)), ...(await releaseWrites(db, pending, tx))];
     for (const { id, data } of orders) {
       writes.push(db.update(`Orders/${id}`, {
         userId: 'deleted',

@@ -53,7 +53,7 @@ export const firestore = (env) => {
   return {
     getAll,
     get: async (path, transaction) => (await getAll([path], transaction))[0],
-    list: async (collection) => ((await call(`/${collection}?pageSize=50`)).documents || []).map(toDoc),
+    list: async (collection) => ((await call(`/${collection}?pageSize=300`)).documents || []).map(toDoc),
     where: async (collection, field, value, transaction) => {
       const rows = await call(':runQuery', {
         transaction,

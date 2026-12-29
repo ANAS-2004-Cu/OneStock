@@ -1,15 +1,103 @@
 {
   "indexes": [
-    { "collectionGroup": "products", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "category", "order": "ASCENDING" }, { "fieldPath": "effectivePrice", "order": "ASCENDING" } ] },
-    { "collectionGroup": "products", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "category", "order": "ASCENDING" }, { "fieldPath": "effectivePrice", "order": "DESCENDING" } ] },
-    { "collectionGroup": "products", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "category", "order": "ASCENDING" }, { "fieldPath": "name", "order": "ASCENDING" } ] },
-    { "collectionGroup": "products", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "category", "order": "ASCENDING" }, { "fieldPath": "name", "order": "DESCENDING" } ] },
-    { "collectionGroup": "reviews", "queryScope": "COLLECTION", "fields": [
-      { "fieldPath": "productId", "order": "ASCENDING" }, { "fieldPath": "createdAt", "order": "DESCENDING" } ] }
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "effectivePrice",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "effectivePrice",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "name",
+          "order": "ASCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "products",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "category",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "name",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "reviews",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "productId",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "Orders",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "status",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "total",
+          "order": "ASCENDING"
+        }
+      ]
+    }
   ],
   "fieldOverrides": []
 }

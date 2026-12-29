@@ -1,5 +1,6 @@
 import { HttpError } from './google.js';
-import { effectivePriceOf, maxAllowedFor, stockOf } from './shop.js';
+import { effectivePriceOf, maxAllowedFor, stockOf } from '../../shared/pricing.ts';
+import { applyCoupon, releaseWrites } from './coupons.js';
 
 const MAX_PENDING_ORDERS = 5;
 const ID = /^[^/]{1,128}$/;
@@ -27,54 +28,83 @@ const parsePayment = (body) => {
   return { paymentMethod: 'TRANSFER', paymentDetails: { receiptUrl, sender }, paymentStatus: 'awaiting_review' };
 };
 
-export const createOrder = async (db, uid, body) => {
+const storeSettings = async (db) =>
+  (await db.list('Manage')).find((d) => d.data.RegionFee || d.data.AvilableRegion)?.data ?? {};
+
+/**
+ * Prices a cart from the database: products, stock, shipping and coupon.
+ * Used both to preview a coupon and to create the order, so the two cannot disagree.
+ */
+const quote = async (env, db, claims, body, items, settings, tx) => {
+  const uid = claims.sub;
+  const [user, ...products] = await db.getAll([`Users/${uid}`, ...items.map(([id]) => `products/${id}`)], tx);
+  if (!user) throw new HttpError(403, 'Account not found');
+  if (user.isBlocked) throw new HttpError(403, 'This account is blocked');
+
+  // The address and its fee come from the database, never from the request.
+  const address = (user.Addresses ?? []).find((a) => a.id === body.addressId);
+  if (!address) throw new HttpError(400, 'Choose a delivery address');
+  const fees = settings.RegionFee ?? {};
+  const regions = settings.AvilableRegion ?? Object.keys(fees);
+  if (!regions.includes(address.City)) throw new HttpError(400, `We do not deliver to ${address.City || 'this city'} yet`);
+  const shippingFee = Number(fees[address.City]) || 0;
+
+  const writes = [];
+  const ordered = items.map(([productId, quantity], index) => {
+    const product = products[index];
+    if (!product) throw new HttpError(409, 'A product in your cart is no longer available');
+    const allowed = maxAllowedFor(product);
+    if (quantity > allowed) {
+      throw new HttpError(409, allowed > 0 ? `Only ${allowed} of ${product.name} can be ordered` : `${product.name} is out of stock`);
+    }
+    if (product.stockQuantity !== undefined) {
+      writes.push(db.update(`products/${productId}`, { stockQuantity: stockOf(product.stockQuantity) - quantity }));
+    }
+    const finalPrice = effectivePriceOf(product.price, product.discount);
+    return {
+      productId, quantity, finalPrice, totalItemPrice: finalPrice * quantity,
+      name: product.name ?? '', description: product.description ?? '', image: product.image ?? '', category: product.category ?? '',
+      price: Number(product.price) || 0, discount: Number(product.discount) || 0,
+    };
+  });
+  const subtotal = ordered.reduce((sum, item) => sum + item.totalItemPrice, 0);
+
+  let coupon = null;
+  if (body.couponCode) {
+    coupon = await applyCoupon(env, db, claims, body.couponCode, {
+      items: ordered.map((item) => ({ category: item.category, total: item.totalItemPrice })),
+      shippingFee,
+      paymentMethod: String(body.paymentMethod ?? ''),
+    }, tx);
+    writes.push(...coupon.writes);
+  }
+  const discount = coupon?.discount ?? 0;
+  return { address, ordered, writes, subtotal, shippingFee, discount, couponCode: coupon?.code ?? '', total: subtotal + shippingFee - discount };
+};
+
+/** What the cart would cost with this code. Nothing is written. */
+export const previewOrder = async (env, db, claims, body) => {
+  const { subtotal, shippingFee, discount, couponCode, total } = await quote(env, db, claims, body, parseItems(body.items), await storeSettings(db));
+  return { subtotal, shippingFee, discount, couponCode, total };
+};
+
+export const createOrder = async (env, db, claims, body) => {
+  const uid = claims.sub;
   const items = parseItems(body.items);
   const payment = parsePayment(body);
-  const manage = await db.list('Manage');
-  const settings = manage.find((d) => d.data.RegionFee || d.data.AvilableRegion)?.data ?? {};
+  const settings = await storeSettings(db);
 
   return db.transaction(async (tx) => {
-    const [user, ...products] = await db.getAll([`Users/${uid}`, ...items.map(([id]) => `products/${id}`)], tx);
-    if (!user) throw new HttpError(403, 'Account not found');
-    if (user.isBlocked) throw new HttpError(403, 'This account is blocked');
     const pending = (await db.where('Orders', 'userId', uid, tx)).filter((o) => o.data.status === 'pending');
     if (pending.length >= MAX_PENDING_ORDERS) throw new HttpError(429, 'You have too many pending orders. Contact support.');
 
-    // The address and its fee come from the database, never from the request.
-    const address = (user.Addresses ?? []).find((a) => a.id === body.addressId);
-    if (!address) throw new HttpError(400, 'Choose a delivery address');
-    const fees = settings.RegionFee ?? {};
-    const regions = settings.AvilableRegion ?? Object.keys(fees);
-    if (!regions.includes(address.City)) throw new HttpError(400, `We do not deliver to ${address.City || 'this city'} yet`);
-    const shippingFee = Number(fees[address.City]) || 0;
-
-    const writes = [];
-    const ordered = items.map(([productId, quantity], index) => {
-      const product = products[index];
-      if (!product) throw new HttpError(409, 'A product in your cart is no longer available');
-      const allowed = maxAllowedFor(product);
-      if (quantity > allowed) {
-        throw new HttpError(409, allowed > 0 ? `Only ${allowed} of ${product.name} can be ordered` : `${product.name} is out of stock`);
-      }
-      if (product.stockQuantity !== undefined) {
-        writes.push(db.update(`products/${productId}`, { stockQuantity: stockOf(product.stockQuantity) - quantity }));
-      }
-      const finalPrice = effectivePriceOf(product.price, product.discount);
-      return {
-        productId, quantity, finalPrice, totalItemPrice: finalPrice * quantity,
-        name: product.name ?? '', description: product.description ?? '', image: product.image ?? '', category: product.category ?? '',
-        price: Number(product.price) || 0, discount: Number(product.discount) || 0,
-      };
-    });
-
-    const subtotal = ordered.reduce((sum, item) => sum + item.totalItemPrice, 0);
-    const total = subtotal + shippingFee;
+    const { address, ordered, writes, subtotal, shippingFee, discount, couponCode, total } = await quote(env, db, claims, body, items, settings, tx);
     if (Math.abs(total - Number(body.expectedTotal)) > 0.01) throw new HttpError(409, 'Prices have changed, please review your cart');
 
     const orderId = db.newId();
     writes.push(db.create(`Orders/${orderId}`, {
       userId: uid, OrderedProducts: ordered, addressSnapshot: address, ...payment,
-      shippingFee, subtotal, total, createdAt: new Date(), status: 'pending',
+      shippingFee, subtotal, discount, couponCode, total, createdAt: new Date(), status: 'pending',
     }));
     writes.push(db.update(`Users/${uid}`, { Cart: [] }));
     return { writes, result: { orderId, total } };
@@ -104,7 +134,7 @@ export const cancelOrder = async (db, uid, body) => {
     const order = await db.get(`Orders/${orderId}`, tx);
     if (!order || order.userId !== uid) throw new HttpError(404, 'Order not found');
     if (order.status !== 'pending') throw new HttpError(409, 'This order can no longer be cancelled. Contact support.');
-    const writes = await restockWrites(db, [order], tx);
+    const writes = [...(await restockWrites(db, [order], tx)), ...(await releaseWrites(db, [order], tx))];
     writes.push(db.update(`Orders/${orderId}`, { status: 'cancelled', updatedAt: new Date() }));
     return { writes, result: { orderId } };
   });

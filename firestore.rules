@@ -46,6 +46,15 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
 
+    // Customers never read coupons directly: the server checks codes and lists theirs.
+    match /coupons/{code} {
+      allow read, write: if isAdmin();
+    }
+
+    match /couponUses/{useId} {
+      allow read, write: if isAdmin();
+    }
+
     match /Orders/{orderId} {
       allow read: if isAdmin() || (signedIn() && resource.data.userId == request.auth.uid);
       // Orders are created by the server, which checks prices and stock.
