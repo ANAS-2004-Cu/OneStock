@@ -1,107 +1,129 @@
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { RefreshControl, ScrollView, Text, TouchableOpacity, View } from 'react-native';
+import { router } from 'expo-router';
+import React, { useState } from 'react';
+import { StyleSheet, TouchableOpacity, View } from 'react-native';
 import { listOrders, listProducts, listUsers, repairData } from '../../../Backend/Firebase/AdminAPI';
 import { signOutUser } from '../../../Backend/Firebase/DBAPI';
-import { formatMoney, ORDER_STATUS_META, ORDER_STATUSES, stockOf } from '../../../Backend/utils/shop';
+import { askConfirm, showToast } from '../../../Backend/Zustand/AppStore';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
-import { Button, Card, confirmAction, screen, useAdminTheme, useLoader, useToast } from '../../../Components/AdminComponents/ui';
-import MiniAlert from '../../../Components/GeneralComponents/MiniAlert';
+import { formatMoney, ORDER_STATUS_META, ORDER_STATUSES, stockOf } from '../../../Backend/utils/shop';
+import { Button, Card, IconName, Loader, Txt } from '../../../Components/ui';
+import Screen from '../../../Components/ui/Screen';
+import { useLoader } from '../../../Components/ui/useLoader';
+import { useColors, useLayout } from '../../../Theme/theme';
 
 const LOW_STOCK = 5;
 
 export default function Dashboard() {
-  const theme = useAdminTheme();
-  const router = useRouter();
+  const c = useColors();
+  const { wide } = useLayout();
   const user = useUserStore((state) => state.user);
-  const { toast, show, hide } = useToast();
   const [repairing, setRepairing] = useState(false);
-  const { data, loading, reload } = useLoader(
-    async () => {
-      const [orders, products, users] = await Promise.all([listOrders(), listProducts(), listUsers()]);
-      return { orders, products, users };
-    },
-    (message) => show(message, 'error'),
-  );
+  const { data, loading, reload } = useLoader(async () => {
+    const [orders, products, users] = await Promise.all([listOrders(), listProducts(), listUsers()]);
+    return { orders, products, users };
+  });
 
   const orders = data?.orders ?? [];
   const products = data?.products ?? [];
   const lowStock = products.filter((p) => stockOf(p.stockQuantity) <= LOW_STOCK);
   const revenue = orders.filter((o) => o.status === 'delivered').reduce((sum, o) => sum + o.total, 0);
-  const stats = [
-    { label: 'Delivered revenue', value: formatMoney(revenue) },
-    { label: 'Orders', value: orders.length },
-    { label: 'Products', value: products.length },
-    { label: 'Users', value: data?.users.length ?? 0 },
+  const stats: { label: string; value: string | number; icon: IconName; color: string }[] = [
+    { label: 'Delivered revenue', value: formatMoney(revenue), icon: 'cash-outline', color: c.success },
+    { label: 'Orders', value: orders.length, icon: 'receipt-outline', color: c.primary },
+    { label: 'Products', value: products.length, icon: 'pricetags-outline', color: c.accent },
+    { label: 'Users', value: data?.users.length ?? 0, icon: 'people-outline', color: c.primary },
   ];
 
   const logout = async () => {
-    const result = await signOutUser();
-    if (!result.success) return show(result.error || 'Failed to sign out', 'error');
+    const result: any = await signOutUser();
+    if (!result.success) return showToast(result.error || 'Failed to sign out', 'error');
     await AsyncStorage.removeItem('LoginID');
     useUserStore.getState().logout();
     router.replace('/Home');
   };
 
   const runRepair = () =>
-    confirmAction('Repair data', 'Rebuild search and price-sorting fields for all products?', async () => {
-      setRepairing(true);
-      try {
-        const result = await repairData();
-        show(`Updated ${result.products} products and ${result.usernames} usernames`);
-      } catch (error: any) {
-        show(error?.message || 'Repair failed', 'error');
-      } finally {
-        setRepairing(false);
-      }
+    askConfirm({
+      title: 'Repair data',
+      message: 'Rebuild search and price-sorting fields for all products?',
+      onConfirm: async () => {
+        setRepairing(true);
+        try {
+          const result = await repairData();
+          showToast(`Updated ${result.products} products and ${result.usernames} usernames`);
+        } catch (error: any) {
+          showToast(error?.message || 'Repair failed', 'error');
+        } finally {
+          setRepairing(false);
+        }
+      },
     });
 
   return (
-    <View style={[screen.root, { backgroundColor: theme.background }]}>
-      {toast && <MiniAlert message={toast.message} type={toast.type} onHide={hide} />}
-      <Text style={[screen.title, { color: theme.text }]}>Dashboard</Text>
-      <ScrollView contentContainerStyle={screen.content} refreshControl={<RefreshControl refreshing={loading} onRefresh={reload} />}>
-        <Text style={{ color: theme.muted, marginBottom: 12 }}>Welcome, {user?.username || user?.email}</Text>
+    <Screen title="Dashboard" nav={false} width={1000} onRefresh={reload}>
+      <Txt muted style={{ marginBottom: 14 }}>Welcome, {user?.username || user?.email}</Txt>
+      {loading && !data ? <Loader /> : (
+        <>
+          <View style={styles.stats}>
+            {stats.map((stat) => (
+              <Card key={stat.label} style={[styles.stat, { flexBasis: wide ? '22%' : '46%' }]}>
+                <Ionicons name={stat.icon} size={22} color={stat.color} />
+                <Txt size={wide ? 22 : 19} weight="800">{stat.value}</Txt>
+                <Txt muted size={12}>{stat.label}</Txt>
+              </Card>
+            ))}
+          </View>
 
-        <View style={[screen.wrap, { justifyContent: 'space-between' }]}>
-          {stats.map((stat) => (
-            <Card key={stat.label} theme={theme} style={{ width: '48.5%' }}>
-              <Text style={{ color: theme.muted, fontSize: 12 }}>{stat.label}</Text>
-              <Text style={{ color: theme.text, fontSize: 20, fontWeight: '800', marginTop: 4 }}>{stat.value}</Text>
+          <View style={[styles.columns, wide && { flexDirection: 'row', alignItems: 'flex-start' }]}>
+            <Card style={wide && { flex: 1 }}>
+              <Txt weight="800" size={16} style={{ marginBottom: 8 }}>Orders by status</Txt>
+              {ORDER_STATUSES.map((status) => {
+                const count = orders.filter((o) => o.status === status).length;
+                return (
+                  <View key={status} style={{ paddingVertical: 6, gap: 4 }}>
+                    <View style={styles.line}>
+                      <Txt size={13} weight="600">{ORDER_STATUS_META[status].label}</Txt>
+                      <Txt size={13} weight="800">{count}</Txt>
+                    </View>
+                    <View style={[styles.track, { backgroundColor: c.surfaceAlt }]}>
+                      <View style={[styles.fill, { width: `${orders.length ? (count / orders.length) * 100 : 0}%`, backgroundColor: ORDER_STATUS_META[status].color }]} />
+                    </View>
+                  </View>
+                );
+              })}
             </Card>
-          ))}
-        </View>
 
-        <Card theme={theme}>
-          <Text style={{ color: theme.text, fontWeight: '700', marginBottom: 8 }}>Orders by status</Text>
-          {ORDER_STATUSES.map((status) => (
-            <View key={status} style={[screen.row, { justifyContent: 'space-between', paddingVertical: 3 }]}>
-              <Text style={{ color: ORDER_STATUS_META[status].color, fontWeight: '600' }}>{ORDER_STATUS_META[status].label}</Text>
-              <Text style={{ color: theme.text }}>{orders.filter((o) => o.status === status).length}</Text>
-            </View>
-          ))}
-        </Card>
+            <Card style={wide && { flex: 1 }}>
+              <Txt weight="800" size={16} style={{ marginBottom: 8 }}>Low stock ({lowStock.length})</Txt>
+              {lowStock.length === 0 && <Txt muted>Everything is well stocked.</Txt>}
+              {lowStock.map((product) => (
+                <TouchableOpacity key={product.id} style={[styles.line, { paddingVertical: 8 }]} onPress={() => router.push({ pathname: '/admin/product-form', params: { id: product.id } })}>
+                  <Txt lines={1} style={{ flex: 1 }}>{product.name}</Txt>
+                  <Txt weight="800" color={c.danger}>{stockOf(product.stockQuantity)} left</Txt>
+                </TouchableOpacity>
+              ))}
+            </Card>
+          </View>
 
-        <Card theme={theme}>
-          <Text style={{ color: theme.text, fontWeight: '700', marginBottom: 8 }}>Low stock ({lowStock.length})</Text>
-          {lowStock.length === 0 && <Text style={{ color: theme.muted }}>Everything is well stocked.</Text>}
-          {lowStock.map((product) => (
-            <TouchableOpacity
-              key={product.id}
-              onPress={() => router.push({ pathname: '/admin/product-form', params: { id: product.id } })}
-              style={[screen.row, { justifyContent: 'space-between', paddingVertical: 5 }]}
-            >
-              <Text style={{ color: theme.text, flex: 1 }} numberOfLines={1}>{product.name}</Text>
-              <Text style={{ color: theme.danger, fontWeight: '700' }}>{stockOf(product.stockQuantity)} left</Text>
-            </TouchableOpacity>
-          ))}
-        </Card>
-
-        <Button theme={theme} title="Browse the store" icon="storefront-outline" variant="outline" onPress={() => router.replace('/Home')} style={{ marginBottom: 10 }} />
-        <Button theme={theme} title="Repair data" icon="construct-outline" variant="outline" busy={repairing} onPress={runRepair} style={{ marginBottom: 10 }} />
-        <Button theme={theme} title="Sign out" icon="log-out-outline" variant="danger" onPress={logout} />
-      </ScrollView>
-    </View>
+          <View style={styles.actions}>
+            <Button title="Browse the store" icon="storefront-outline" variant="outline" onPress={() => router.replace('/Home')} />
+            <Button title="Repair data" icon="construct-outline" variant="outline" busy={repairing} onPress={runRepair} />
+            <Button title="Sign out" icon="log-out-outline" variant="danger" onPress={logout} />
+          </View>
+        </>
+      )}
+    </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  stats: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 14 },
+  stat: { flexGrow: 1, gap: 4 },
+  columns: { gap: 14 },
+  line: { flexDirection: 'row', justifyContent: 'space-between', gap: 10 },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 10, marginTop: 18 },
+});

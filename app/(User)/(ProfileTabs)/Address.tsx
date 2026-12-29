@@ -1,517 +1,109 @@
-import { Ionicons } from '@expo/vector-icons';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { LinearGradient } from 'expo-linear-gradient';
-import { Stack, router, useFocusEffect } from 'expo-router';
-import React, { useCallback, useRef, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import DeleteModal from '../../../Components/GeneralComponents/DeleteModal';
-import MiniAlert from '../../../Components/GeneralComponents/MiniAlert';
+import React, { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { updateUserData } from '../../../Backend/Firebase/DBAPI';
+import { askConfirm, showToast, useAppStore } from '../../../Backend/Zustand/AppStore';
 import { useUserStore } from '../../../Backend/Zustand/UserStore';
-import { darkTheme, lightTheme } from '../../../Theme/ProfileTabs/AddressTheme';
-import AddressModal from '../../../Components/UserComponents/AddressModal';
+import { Badge, Button, Card, Chip, Empty, Input, Sheet, Txt } from '../../../Components/ui';
+import Screen from '../../../Components/ui/Screen';
+import { useColors } from '../../../Theme/theme';
 
-interface UserAddress {
-  id: string;
-  FullName: string;
-  Street: string;
-  City: string;
-  State: string;
-  ZIP: string;
-  Phone: string;
-  isDefault: boolean;
-}
+const empty = { id: '', FullName: '', Street: '', City: '', State: '', ZIP: '', Phone: '', isDefault: false };
+type AddressForm = typeof empty;
 
-const formatAddresses = (userAddresses: any[] = []): UserAddress[] => (
-  userAddresses
-    .map((address: any, index: number) => ({
-      id: address?.id || `address-${index}`,
-      FullName: address?.FullName,
-      Street: address?.Street,
-      City: address?.City,
-      State: address?.State,
-      ZIP: address?.ZIP,
-      Phone: address?.Phone,
-      isDefault: Boolean(address?.isDefault),
-    }))
-    .sort((a, b) => (a.isDefault ? -1 : b.isDefault ? 1 : 0))
-);
+export default function Address() {
+  const c = useColors();
+  const user = useUserStore((state) => state.user);
+  const regions = useAppStore((state) => state.store.regions);
+  const [form, setForm] = useState<AddressForm | null>(null);
+  const [saving, setSaving] = useState(false);
+  const addresses = [...((user?.Addresses ?? []) as AddressForm[])].sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
+  const cities = regions.length ? regions : ['cairo', 'giza'];
 
-const sortAddresses = (list: UserAddress[]): UserAddress[] =>
-  [...list].sort((a, b) => {
-    if (a.isDefault === b.isDefault) {
-      return 0;
+  const persist = async (next: AddressForm[], message: string) => {
+    if (!user?.uid) return false;
+    useUserStore.getState().setUser({ ...user, Addresses: next });
+    const response = await updateUserData(user.uid, { Addresses: next });
+    if (!response.success) {
+      useUserStore.getState().setUser(user);
+      showToast(response.error || 'Failed to update addresses', 'error');
+      return false;
     }
-    return a.isDefault ? -1 : 1;
+    showToast(message);
+    return true;
+  };
+
+  const save = async () => {
+    if (!form) return;
+    const missing = (['FullName', 'Street', 'City', 'Phone'] as const).find((key) => !String(form[key] ?? '').trim());
+    if (missing) return showToast(`${missing === 'FullName' ? 'Full name' : missing} is required`, 'error');
+    const editing = Boolean(form.id);
+    const entry = { ...form, id: form.id || Date.now().toString(), isDefault: form.isDefault || addresses.length === 0 };
+    let next = editing ? addresses.map((a) => (a.id === entry.id ? entry : a)) : [...addresses, entry];
+    if (entry.isDefault) next = next.map((a) => ({ ...a, isDefault: a.id === entry.id }));
+    setSaving(true);
+    if (await persist(next, editing ? 'Address updated' : 'Address added')) setForm(null);
+    setSaving(false);
+  };
+
+  const remove = (id: string) =>
+    askConfirm({
+      title: 'Delete this address?',
+      confirmText: 'Delete',
+      danger: true,
+      onConfirm: () => persist(addresses.filter((a) => a.id !== id), 'Address deleted'),
+    });
+
+  const field = (key: keyof AddressForm) => ({
+    value: String(form?.[key] ?? ''),
+    onChangeText: (value: string) => setForm((f) => (f ? { ...f, [key]: value } : f)),
   });
 
-const AddressCard = ({ address, onEdit, onDelete, onSetDefault, theme }: {
-  address: UserAddress;
-  onEdit: (address: UserAddress) => void;
-  onDelete: (id: string) => void;
-  onSetDefault: (id: string) => void;
-  theme: any;
-}) => (
-  <View style={[styles.addressCard, { backgroundColor: theme.cardBackgroundColor }]}>
-    <View style={styles.addressContent}>
-      <View style={styles.addressHeader}>
-        <Text style={[styles.addressName, { color: theme.cardNameColor }]}>
-          {address.FullName}
-        </Text>
-        {address.isDefault && (
-          <View style={[styles.defaultBadge, { backgroundColor: theme.defaultBadgeColor }]}>
-            <Text style={[styles.defaultText, { color: theme.defaultTextColor }]}>Default</Text>
-          </View>
-        )}
-      </View>
-
-      <Text style={[styles.addressDetail, { color: theme.cardDetailColor }]}>
-        {address.Street}
-      </Text>
-      <Text style={[styles.addressDetail, { color: theme.cardDetailColor }]}>
-        {`${address.City}, ${address.State} ${address.ZIP}`}
-      </Text>
-      <Text style={[styles.addressDetail, { color: theme.cardDetailColor }]}>
-        {address.Phone}
-      </Text>
-    </View>
-
-    <View style={[styles.addressActions, { borderTopColor: theme.borderTopColor }]}>
-      <TouchableOpacity onPress={() => onEdit(address)} style={styles.actionButton}>
-        <Ionicons name="create-outline" size={20} color={theme.actionTextColor} />
-        <Text style={[styles.actionText, { color: theme.actionTextColor }]}>Edit</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => onDelete(address.id)} style={styles.actionButton}>
-        <Ionicons name="trash-outline" size={20} color={theme.actionWarningColor} />
-        <Text style={[styles.actionText, { color: theme.actionWarningColor }]}>Delete</Text>
-      </TouchableOpacity>
-
-      <TouchableOpacity onPress={() => onSetDefault(address.id)} style={styles.actionButton}>
-        <Ionicons
-          name={address.isDefault ? "star" : "star-outline"}
-          size={20}
-          color={theme.actionFavoriteColor}
-        />
-        <Text style={[styles.actionText, { color: theme.actionFavoriteColor }]}>
-          {address.isDefault ? "Remove Default" : "Set as Default"}
-        </Text>
-      </TouchableOpacity>
-    </View>
-  </View>
-);
-
-const EmptyAddresses = ({ theme }: { theme: any }) => (
-  <View style={styles.emptyContainer}>
-    <Ionicons name="location-outline" size={80} color={theme.emptyIconColor} />
-    <Text style={[styles.emptyText, { color: theme.emptyTextColor }]}>
-      No saved addresses
-    </Text>
-    <Text style={[styles.emptySubtext, { color: theme.emptySubtextColor }]}>
-      Add a new address for faster checkout
-    </Text>
-  </View>
-);
-
-const Address = () => {
-  const user = useUserStore((state) => state.user);
-  const setUserState = useUserStore((state) => state.setUser);
-  const userRef = useRef(user);
-  const [addresses, setAddresses] = useState<UserAddress[]>(() => formatAddresses(user?.Addresses || []));
-  const userId = user?.uid || user?.id || "";
-  const [loading, setLoading] = useState(addresses.length === 0);
-  const [modalVisible, setModalVisible] = useState(false);
-  const [isEditing, setIsEditing] = useState(false);
-  const [deleteModalVisible, setDeleteModalVisible] = useState(false);
-  const [deleteLoading, setDeleteLoading] = useState(false);
-  const [selectedAddressId, setSelectedAddressId] = useState<string | null>(null);
-  const [currentAddress, setCurrentAddress] = useState<UserAddress | null>(null);
-  const [alertMsg, setAlertMsg] = useState<string | null>(null);
-  const [alertType, setAlertType] = useState<'success' | 'error'>('success');
-  const [theme, setTheme] = useState(lightTheme);
-  const [themeVersion, setThemeVersion] = useState(0);
-  const [isDarkMode, setIsDarkMode] = useState(false);
-  const isLoadingAddresses = loading;
-
-  const updateStoreAddresses = useCallback((next: UserAddress[]) => {
-    if (!userRef.current) {
-      return;
-    }
-    const updatedUser = {
-      ...userRef.current,
-      Addresses: next,
-    };
-    userRef.current = updatedUser;
-    setUserState(updatedUser);
-  }, [setUserState]);
-
-  const showAlert = useCallback((message: string, type: 'success' | 'error' = 'success') => {
-    setAlertMsg(message);
-    setAlertType(type);
-  }, []);
-
-  const loadTheme = useCallback(async () => {
-    try {
-      const themeMode = await AsyncStorage.getItem('ThemeMode');
-      const isDark = themeMode === '2';
-      setIsDarkMode(isDark);
-      setTheme(isDark ? { ...darkTheme } : { ...lightTheme });
-      setThemeVersion((version) => version + 1);
-    } catch (error) {
-      console.error('Error loading theme:', error);
-    }
-  }, []);
-
-  // Enhanced persistAddresses: disables UI during update, adds rollback, and logs errors
-  const persistAddresses = useCallback(
-    async (next: UserAddress[], successMessage: string) => {
-      const previousAddresses = Array.isArray(userRef.current?.Addresses)
-        ? userRef.current!.Addresses.map((addr) => ({ ...addr }))
-        : [];
-
-      if (!userId) {
-        showAlert('Unable to update addresses. Please log in again.', 'error');
-        return false;
-      }
-
-      setLoading(true);
-      setAddresses(next);
-      updateStoreAddresses(next);
-
-      try {
-        const response = await updateUserData(userId, { Addresses: next });
-        if (response.success) {
-          showAlert(successMessage, 'success');
-          setLoading(false);
-          return true;
-        }
-
-        showAlert(response.error || 'Failed to update addresses. Please try again.', 'error');
-      } catch (error) {
-        console.error('Failed to persist addresses:', error);
-        showAlert('Failed to update addresses. Please try again.', 'error');
-      }
-
-      // Rollback UI state if update failed
-      setAddresses(previousAddresses);
-      updateStoreAddresses(previousAddresses);
-      setLoading(false);
-      return false;
-    },
-    [showAlert, updateStoreAddresses, userId]
-  );
-
-  useFocusEffect(
-    useCallback(() => {
-      loadTheme();
-    }, [loadTheme])
-  );
-
-  const confirmDeleteAddress = async () => {
-    if (!selectedAddressId) return;
-
-    setDeleteLoading(true);
-    const updatedAddresses = addresses.filter((addr) => addr.id !== selectedAddressId);
-    const success = await persistAddresses(sortAddresses(updatedAddresses), 'Address deleted successfully');
-
-    if (success) {
-      setDeleteModalVisible(false);
-    }
-
-    setDeleteLoading(false);
-    setSelectedAddressId(null);
-  };
-
-  const handleSetDefault = async (id: string) => {
-    const target = addresses.find((addr) => addr.id === id);
-    if (!target) return;
-
-    const updatedAddresses = target.isDefault
-      ? addresses.map((addr) => (addr.id === id ? { ...addr, isDefault: false } : addr))
-      : addresses.map((addr) => ({ ...addr, isDefault: addr.id === id }));
-
-    const successMessage = target.isDefault
-      ? 'Default address removed'
-      : 'Default address updated successfully';
-
-    await persistAddresses(sortAddresses(updatedAddresses), successMessage);
-  };
-
-  const handleSubmitAddress = async (formData: UserAddress) => {
-    const normalizedAddress: UserAddress = {
-      ...formData,
-      id: formData.id || `address-${Date.now()}`,
-    };
-
-    let updatedAddresses = isEditing
-      ? addresses.map((addr) => (addr.id === normalizedAddress.id ? normalizedAddress : addr))
-      : [...addresses, normalizedAddress];
-
-    if (normalizedAddress.isDefault) {
-      updatedAddresses = updatedAddresses.map((addr) => ({
-        ...addr,
-        isDefault: addr.id === normalizedAddress.id,
-      }));
-    }
-
-    const success = await persistAddresses(
-      sortAddresses(updatedAddresses),
-      `Address ${isEditing ? 'updated' : 'added'} successfully`
-    );
-
-    if (success) {
-      setModalVisible(false);
-      setCurrentAddress(null);
-      setIsEditing(false);
-    }
-  };
-
-  const handleEdit = (address: UserAddress) => {
-    setCurrentAddress(address);
-    setIsEditing(true);
-    setModalVisible(true);
-  };
-
-  const handleDelete = (id: string) => {
-    setSelectedAddressId(id);
-    setDeleteModalVisible(true);
-  };
-
-  const handleAddNew = () => {
-    setCurrentAddress(null);
-    setIsEditing(false);
-    setModalVisible(true);
-  };
-
-  const getDeleteWarningMessage = () => {
-    const address = addresses.find(a => a.id === selectedAddressId);
-    return address?.isDefault ? "Warning: This is your default address." : undefined;
-  };
-
   return (
-    <>
-      <Stack.Screen options={{ headerShown: false }} />
-      <LinearGradient
-        key={`address-theme-${themeVersion}`}
-        colors={theme.gradientColors as [string, string, ...string[]]}
-        style={styles.container}
-      >
-        {alertMsg && (
-          <MiniAlert
-            message={alertMsg}
-            type={alertType}
-            onHide={() => setAlertMsg(null)}
-          />
-        )}
+    <Screen title="Addresses" back width={640}>
+      {addresses.length === 0 ? (
+        <Empty icon="location-outline" title="No saved addresses" text="Add one for a faster checkout." action="Add address" onAction={() => setForm(empty)} />
+      ) : (
+        <>
+          {addresses.map((address) => (
+            <Card key={address.id} style={styles.card}>
+              <View style={styles.head}>
+                <Txt weight="800" style={{ flex: 1 }}>{address.FullName}</Txt>
+                {address.isDefault ? <Badge label="Default" color={c.success} /> : null}
+              </View>
+              <Txt muted>{address.Street}</Txt>
+              <Txt muted>{[address.City, address.State, address.ZIP].filter(Boolean).join(', ')}</Txt>
+              <Txt muted>{address.Phone}</Txt>
+              <View style={styles.actions}>
+                <Button small variant="soft" icon="create-outline" title="Edit" onPress={() => setForm({ ...empty, ...address })} />
+                {!address.isDefault && (
+                  <Button small variant="outline" title="Set as default" onPress={() => persist(addresses.map((a) => ({ ...a, isDefault: a.id === address.id })), 'Default address updated')} />
+                )}
+                <Button small variant="danger" icon="trash-outline" title="Delete" onPress={() => remove(address.id)} />
+              </View>
+            </Card>
+          ))}
+          <Button icon="add" title="Add address" onPress={() => setForm(empty)} />
+        </>
+      )}
 
-        <DeleteModal
-          visible={deleteModalVisible}
-          onClose={() => setDeleteModalVisible(false)}
-          onConfirm={confirmDeleteAddress}
-          isLoading={deleteLoading}
-          title="Delete Address"
-          message="Are you sure you want to delete this address?"
-          warningMessage={getDeleteWarningMessage()}
-          isDarkMode={isDarkMode}
-        />
-
-        <View style={[styles.header, { borderBottomColor: theme.borderBottomColor }]}>
-          <TouchableOpacity
-            style={styles.backButton}
-            onPress={() => router.back()}
-          >
-            <Ionicons name="arrow-back-circle-outline" size={36} color={theme.backButtonColor} />
-          </TouchableOpacity>
-          <Text style={[styles.headerTitle, { color: theme.headerTitleColor }]}>My Addresses</Text>
+      <Sheet visible={Boolean(form)} onClose={() => setForm(null)} title={form?.id ? 'Edit address' : 'New address'} footer={<Button title="Save address" busy={saving} onPress={save} />}>
+        <Input label="Full name" {...field('FullName')} />
+        <Input label="Street and building" {...field('Street')} />
+        <Txt size={13} weight="600" muted style={{ marginBottom: 6 }}>City</Txt>
+        <View style={styles.cities}>
+          {cities.map((city) => <Chip key={city} label={city} selected={form?.City === city} onPress={() => field('City').onChangeText(city)} />)}
         </View>
-
-        {isLoadingAddresses ? (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.loadingIndicatorColor} />
-            <Text style={[styles.loadingText, { color: theme.loadingTextColor }]}>
-              Loading your addresses...
-            </Text>
-          </View>
-        ) : addresses.length > 0 ? (
-          <ScrollView
-            style={styles.addressList}
-            showsVerticalScrollIndicator={false}
-          >
-            {addresses.map(address => (
-              <AddressCard
-                key={address.id}
-                address={address}
-                onEdit={handleEdit}
-                onDelete={handleDelete}
-                onSetDefault={handleSetDefault}
-                theme={theme}
-              />
-            ))}
-            <View style={styles.bottomSpace} />
-          </ScrollView>
-        ) : (
-          <ScrollView
-            contentContainerStyle={styles.emptyScrollContent}
-          >
-            <EmptyAddresses theme={theme} />
-          </ScrollView>
-        )}
-
-        <TouchableOpacity
-          style={[styles.addButton, { backgroundColor: theme.addButtonBackgroundColor }]}
-          onPress={handleAddNew}
-          disabled={loading}
-        >
-          <Ionicons name="add" size={24} color={theme.addButtonTextColor} />
-          <Text style={[styles.addButtonText, { color: theme.addButtonTextColor }]}>
-            Add New Address
-          </Text>
-        </TouchableOpacity>
-
-        <AddressModal
-          visible={modalVisible}
-          onClose={() => setModalVisible(false)}
-          onSubmit={handleSubmitAddress}
-          currentAddress={currentAddress}
-          isEditing={isEditing}
-          loading={loading}
-        />
-      </LinearGradient>
-    </>
+        <Input label="State / area" {...field('State')} />
+        <Input label="ZIP code" keyboardType="number-pad" {...field('ZIP')} />
+        <Input label="Phone" keyboardType="phone-pad" {...field('Phone')} />
+      </Sheet>
+    </Screen>
   );
-};
+}
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  header: {
-    width: '100%',
-    paddingTop: 60,
-    paddingBottom: 20,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottomWidth: 1,
-  },
-  headerTitle: {
-    fontSize: 24,
-    fontWeight: '600',
-  },
-  backButton: {
-    position: 'absolute',
-    left: 15,
-    top: 55,
-  },
-  addressList: {
-    flex: 1,
-    paddingHorizontal: 16,
-    paddingTop: 20,
-  },
-  emptyScrollContent: {
-    flexGrow: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  addressCard: {
-    borderRadius: 12,
-    padding: 16,
-    marginBottom: 16,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.1,
-    shadowRadius: 4,
-    elevation: 3,
-  },
-  addressContent: {
-    marginBottom: 10,
-  },
-  addressHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 10,
-  },
-  addressName: {
-    fontSize: 18,
-    fontWeight: 'bold',
-  },
-  defaultBadge: {
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 4,
-  },
-  defaultText: {
-    fontSize: 12,
-    fontWeight: 'bold',
-  },
-  addressDetail: {
-    fontSize: 16,
-    marginBottom: 4,
-  },
-  addressActions: {
-    flexDirection: 'row',
-    justifyContent: 'flex-start',
-    borderTopWidth: 1,
-    paddingTop: 10,
-  },
-  actionButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: 16,
-  },
-  actionText: {
-    marginLeft: 4,
-    fontSize: 14,
-  },
-  addButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 50,
-    paddingVertical: 16,
-    marginHorizontal: 16,
-    marginBottom: 20,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 3,
-    elevation: 4,
-  },
-  addButtonText: {
-    fontSize: 16,
-    fontWeight: 'bold',
-    marginLeft: 8,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: 40,
-  },
-  emptyText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-    marginTop: 16,
-  },
-  emptySubtext: {
-    fontSize: 16,
-    textAlign: 'center',
-    marginTop: 8,
-  },
-  bottomSpace: {
-    height: 80,
-  },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  loadingText: {
-    marginTop: 15,
-    fontSize: 16,
-    fontWeight: '500',
-  },
+  card: { marginBottom: 12, gap: 2 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: 4 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
+  cities: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 14 },
 });
-
-export default Address;

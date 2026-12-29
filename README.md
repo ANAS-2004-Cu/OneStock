@@ -12,6 +12,24 @@ npx expo start
 Optional `.env` values: `EXPO_PUBLIC_GOOGLE_API_KEY` (chat assistant), `EXPO_PUBLIC_GEMINI_MODEL`,
 `EXPO_PUBLIC_IMGBB_API_KEY` (image uploads).
 
+## Publish as a website (EAS Hosting)
+
+The same code runs as a website on phones and computers. On Windows PowerShell use `npx.cmd` instead of `npx`.
+
+```bash
+npx expo export -p web
+```
+
+```bash
+npx eas-cli deploy --prod
+```
+
+The first command builds into `dist/`; the second asks you to sign in to your Expo account and prints the site URL.
+
+Every `EXPO_PUBLIC_*` value is written into the published files, so anyone can read it. Before making the site
+public, do not build with a Gemini key that can bill you (restrict it, or leave it out and the chat will point
+customers to WhatsApp).
+
 ## Firebase setup (once)
 
 1. Review `firestore.rules`, then deploy it with the indexes. This **replaces** the current rules of the project.
