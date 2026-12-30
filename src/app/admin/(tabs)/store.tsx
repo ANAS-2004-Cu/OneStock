@@ -163,7 +163,13 @@ export default function AdminStore() {
   const matches = search.trim() ? found : products;
 
   return (
-    <Screen title="Store" nav={false} width={800} onRefresh={reload}>
+    <Screen
+      title="Store"
+      nav={false}
+      width={800}
+      onRefresh={reload}
+      top={section === 'Featured' ? <Input label={`Tap a product to add or remove (${featured.length} selected)`} icon="search" value={search} onChangeText={setSearch} placeholder="Search products" containerStyle={{ marginBottom: 10 }} /> : null}
+    >
       <View style={styles.wrap}>
         {(['Banners', 'Featured', 'Categories', 'Shipping', 'Payments'] as Section[]).map((name) => (
           <Chip key={name} label={name} selected={section === name} onPress={() => setSection(name)} />
@@ -209,7 +215,6 @@ export default function AdminStore() {
             <Chip label="Top Selling" selected={list === 'TopSelling'} onPress={() => setList('TopSelling')} />
             <Chip label="New Arrivals" selected={list === 'NewArrival'} onPress={() => setList('NewArrival')} />
           </View>
-          <Input label={`Tap a product to add or remove (${featured.length} selected)`} icon="search" value={search} onChangeText={setSearch} placeholder="Search products" />
           {matches.map((p) => (
             <TouchableOpacity key={p.id} onPress={() => toggleFeatured(p.id)} accessibilityRole="checkbox" accessibilityState={{ checked: featured.includes(p.id) }}>
               <Card style={[styles.line, styles.card]}>

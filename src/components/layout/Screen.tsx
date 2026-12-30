@@ -77,7 +77,7 @@ interface ScreenProps {
   padded?: boolean;
   onRefresh?: () => Promise<unknown>;
   footer?: React.ReactNode;
-  /** Stays in place above the scrolling content. */
+  /** Stays in place above the scrolling content (the search). The title stays with it. */
   top?: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
 }
@@ -112,7 +112,7 @@ const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true
 
   const body = (
     <View style={[styles.body, { maxWidth: width }, padded && { paddingHorizontal: wide ? 24 : 16 }, !scroll && { flex: 1 }, contentStyle]}>
-      {header}
+      {top ? null : header}
       {children}
     </View>
   );
@@ -122,7 +122,10 @@ const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true
       {showNav ? <TopNav /> : null}
       {top ? (
         <View style={[styles.top, { backgroundColor: c.bg, borderBottomColor: c.border }]}>
-          <View style={[styles.body, { maxWidth: width, paddingHorizontal: wide ? 24 : 16 }]}>{top}</View>
+          <View style={[styles.body, { maxWidth: width, paddingHorizontal: wide ? 24 : 16 }]}>
+            {header}
+            {top}
+          </View>
         </View>
       ) : null}
       {scroll ? (

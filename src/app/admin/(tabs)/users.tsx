@@ -6,6 +6,7 @@ import { apiPost } from '@/services/server';
 import { useUserStore } from '@/store/user';
 import { Avatar, Badge, Button, Card, Empty, Input, Loader, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
+import { useDebounced } from '@/hooks/useDebounced';
 import { usePaged } from '@/hooks/usePaged';
 import { useColors } from '@/theme';
 
@@ -13,7 +14,8 @@ export default function AdminUsers() {
   const c = useColors();
   const myId = useUserStore((state) => state.user?.uid);
   const [search, setSearch] = useState('');
-  const { items: users, loading, reload, hasMore, more } = usePaged(search.trim(), (cursor) => listUsers(search, cursor));
+  const term = useDebounced(search.trim());
+  const { items: users, loading, reload, hasMore, more } = usePaged(term, (cursor) => listUsers(term, cursor));
 
   const change = (user: AdminUser, flags: { isAdmin?: boolean; isBlocked?: boolean }, question: string) =>
     askConfirm({
@@ -48,8 +50,7 @@ export default function AdminUsers() {
     });
 
   return (
-    <Screen title="Users" nav={false} width={1000} onRefresh={reload}>
-      <Input icon="search" placeholder="Email, username or phone (from the start)" value={search} onChangeText={setSearch} />
+    <Screen title="Users" nav={false} width={1000} onRefresh={reload} top={<Input icon="search" placeholder="Email, username or phone (from the start)" value={search} onChangeText={setSearch} containerStyle={{ marginBottom: 10 }} />}>
       {loading && !users.length ? <Loader /> : users.length === 0 ? <Empty icon="people-outline" title="No users found" /> : users.map((item) => (
         <Card key={item.id} style={{ marginBottom: 10 }}>
           <View style={styles.row}>

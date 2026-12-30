@@ -7,13 +7,15 @@ import { askConfirm, showToast } from '@/store/app';
 import { effectivePriceOf, formatMoney, stockOf } from '@/utils/shop';
 import { Badge, Button, Card, Empty, IconButton, Input, Loader, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
+import { useDebounced } from '@/hooks/useDebounced';
 import { usePaged } from '@/hooks/usePaged';
 import { radius, useColors } from '@/theme';
 
 export default function AdminProducts() {
   const c = useColors();
   const [search, setSearch] = useState('');
-  const { items: products, loading, reload, hasMore, more } = usePaged(search.trim().toLowerCase(), (cursor) => listProducts(search, cursor));
+  const term = useDebounced(search.trim().toLowerCase());
+  const { items: products, loading, reload, hasMore, more } = usePaged(term, (cursor) => listProducts(term, cursor));
 
   const remove = (id: string, name: string) =>
     askConfirm({
@@ -33,8 +35,7 @@ export default function AdminProducts() {
     });
 
   return (
-    <Screen title="Products" nav={false} width={1000} onRefresh={reload} right={<Button small icon="add" title="Add product" onPress={() => router.push('/admin/product-form')} />}>
-      <Input icon="search" placeholder="Search by name or category" value={search} onChangeText={setSearch} />
+    <Screen title="Products" nav={false} width={1000} onRefresh={reload} right={<Button small icon="add" title="Add product" onPress={() => router.push('/admin/product-form')} />} top={<Input icon="search" placeholder="Search by name or category" value={search} onChangeText={setSearch} containerStyle={{ marginBottom: 10 }} />}>
       {loading && !products.length ? <Loader /> : products.length === 0 ? <Empty icon="pricetags-outline" title="No products found" /> : products.map((item) => {
         const stock = stockOf(item.stockQuantity);
         return (

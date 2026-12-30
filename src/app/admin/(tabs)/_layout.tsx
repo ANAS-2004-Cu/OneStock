@@ -31,7 +31,7 @@ export default function AdminTabs() {
           ? { backgroundColor: c.surface, borderRightColor: c.border, borderRightWidth: 1, width: 220, paddingTop: 20 }
           : { backgroundColor: c.surface, borderTopColor: c.border, height: 62 + insets.bottom, paddingTop: 6 },
         tabBarItemStyle: wide ? { borderRadius: 10, marginHorizontal: 10, marginVertical: 3, height: 46, justifyContent: 'flex-start' } : undefined,
-        tabBarLabelStyle: { fontSize: wide ? 14 : 11, fontWeight: '700' },
+        tabBarLabelStyle: { fontSize: wide ? 14 : 10, fontWeight: '700' },
       }}
     >
       {tabs.map((tab) => (
