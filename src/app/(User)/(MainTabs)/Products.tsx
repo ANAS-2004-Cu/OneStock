@@ -1,6 +1,6 @@
 import { useLocalSearchParams, router } from 'expo-router';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, RefreshControl, ScrollView, StyleSheet } from 'react-native';
+import { ActivityIndicator, FlatList, RefreshControl, StyleSheet } from 'react-native';
 import { getProductsPage, getProductsByIds, getSearchProductsPage } from '@/services/firebase/products';
 import { useAppStore } from '@/store/app';
 import { useUserStore } from '@/store/user';
@@ -8,7 +8,7 @@ import { effectivePriceOf } from '@/utils/shop';
 import FilterSheet, { Filters, noFilters, SORTS } from '@/components/shop/FilterSheet';
 import ProductCard, { GRID_GAP, useGrid } from '@/components/shop/ProductCard';
 import SearchBox from '@/components/shop/SearchBox';
-import { Button, Chip, Empty, IconButton, Loader, Txt } from '@/components/ui';
+import { Button, Chip, ChipRow, Empty, IconButton, Loader, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { useColors, useLayout } from '@/theme';
 
@@ -119,7 +119,7 @@ export default function Products() {
     >
       {!wide && <SearchBox style={{ marginBottom: 10 }} />}
       {!search && categories.length > 0 && (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0 }} contentContainerStyle={styles.chips}>
+        <ChipRow wrap={wide}>
           <Chip label="All" selected={!filters.category && !filters.type} onPress={reset} />
           {categories.map((category) => (
             <Chip
@@ -129,7 +129,7 @@ export default function Products() {
               onPress={() => setFilters({ ...filters, type: null, category: category.name })}
             />
           ))}
-        </ScrollView>
+        </ChipRow>
       )}
       {filters.sort ? <Txt size={12} muted style={{ marginBottom: 8 }}>Sorted by {SORTS.find((s) => s.value === filters.sort)?.label}</Txt> : null}
 
@@ -161,6 +161,5 @@ export default function Products() {
 }
 
 const styles = StyleSheet.create({
-  chips: { gap: 8, paddingBottom: 12 },
   list: { gap: GRID_GAP, paddingBottom: 24, flexGrow: 1 },
 });

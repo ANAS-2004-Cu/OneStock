@@ -77,10 +77,12 @@ interface ScreenProps {
   padded?: boolean;
   onRefresh?: () => Promise<unknown>;
   footer?: React.ReactNode;
+  /** Stays in place above the scrolling content. */
+  top?: React.ReactNode;
   contentStyle?: StyleProp<ViewStyle>;
 }
 
-const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true, nav = true, padded = true, onRefresh, footer, contentStyle }: ScreenProps) => {
+const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true, nav = true, padded = true, onRefresh, footer, top, contentStyle }: ScreenProps) => {
   const c = useColors();
   const { wide } = useLayout();
   const insets = useSafeAreaInsets();
@@ -118,6 +120,11 @@ const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true
   return (
     <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: showNav ? 0 : insets.top }}>
       {showNav ? <TopNav /> : null}
+      {top ? (
+        <View style={[styles.top, { backgroundColor: c.bg, borderBottomColor: c.border }]}>
+          <View style={[styles.body, { maxWidth: width, paddingHorizontal: wide ? 24 : 16 }]}>{top}</View>
+        </View>
+      ) : null}
       {scroll ? (
         <ScrollView
           style={{ flex: 1 }}
@@ -141,6 +148,7 @@ export default Screen;
 
 const styles = StyleSheet.create({
   logo: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  top: { borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 20 },
   topNav: { borderBottomWidth: 1, zIndex: 20 },
   topNavInner: { flexDirection: 'row', alignItems: 'center', gap: 16, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 24, height: 68 },
   links: { flexDirection: 'row', gap: 20, marginLeft: 8 },

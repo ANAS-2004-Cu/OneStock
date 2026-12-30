@@ -131,6 +131,18 @@ export const Chip = ({ label, selected, onPress, color, icon }: {
   );
 };
 
+/**
+ * A row of chips: scrolls sideways on phones, wraps on wide screens (a mouse cannot swipe).
+ * It never shrinks, otherwise a long list below squeezes it and cuts the chips on the web.
+ */
+export const ChipRow = ({ children, wrap }: { children: React.ReactNode; wrap?: boolean }) => (wrap
+  ? <View style={styles.chipWrap}>{children}</View>
+  : (
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chipLine}>
+      {children}
+    </ScrollView>
+  ));
+
 export const Badge = ({ label, color, background, icon }: { label: string; color: string; background?: string; icon?: IconName }) => (
   <View style={[styles.badge, { backgroundColor: background ?? `${color}1F` }]}>
     {icon ? <Ionicons name={icon} size={13} color={color} /> : null}
@@ -275,6 +287,9 @@ const styles = StyleSheet.create({
   input: { flex: 1, minWidth: 0, height: 46, fontSize: 15 },
   multiline: { height: undefined, minHeight: 100, paddingVertical: 12, textAlignVertical: 'top' },
   card: { borderWidth: 1, borderRadius: radius.lg, padding: 16 },
+  chipScroll: { flexGrow: 0, flexShrink: 0 },
+  chipLine: { gap: 8, paddingBottom: 12 },
+  chipWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, paddingBottom: 12 },
   chip: { flexDirection: 'row', alignItems: 'center', gap: 6, borderWidth: 1, borderRadius: radius.pill, paddingVertical: 8, paddingHorizontal: 14 },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', borderRadius: radius.pill, paddingVertical: 3, paddingHorizontal: 9 },
   priceRow: { flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', gap: 6 },

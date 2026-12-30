@@ -8,7 +8,7 @@ import { useUserStore } from '@/store/user';
 import ProductCard, { GRID_GAP, ProductGrid, useGrid } from '@/components/shop/ProductCard';
 import SearchBox from '@/components/shop/SearchBox';
 import { Button, Empty, IconButton, Loader, Txt } from '@/components/ui';
-import Screen, { Logo } from '@/components/layout/Screen';
+import Screen from '@/components/layout/Screen';
 import { MAX_WIDTH, radius, useColors, useLayout } from '@/theme';
 
 const shuffle = <T,>(list: T[]) => {
@@ -137,20 +137,21 @@ export default function Home() {
   const empty = !loading && !banners.length && !top.length && !arrivals.length && !recommended.length;
 
   return (
-    <Screen onRefresh={refresh}>
-      {!wide && (
-        <>
-          <View style={styles.mobileHead}>
-            <Logo size={30} />
-            {user ? (
-              <IconButton filled icon="cart-outline" label="Cart" badge={user.Cart?.length} onPress={() => router.push('/Cart')} />
-            ) : (
-              <Button small title="Sign in" onPress={() => router.push('/Login')} />
-            )}
-          </View>
-          <SearchBox />
-        </>
+    <Screen
+      onRefresh={refresh}
+      // Wide screens already have the search in the top bar.
+      top={wide ? null : (
+        <View style={styles.mobileHead}>
+          <Image source={require('../../../../assets/images/logo-mark.png')} style={styles.mark} resizeMode="contain" accessibilityLabel="OneStock" />
+          <SearchBox style={{ flex: 1 }} />
+          {user ? (
+            <IconButton filled icon="cart-outline" label="Cart" badge={user.Cart?.length} onPress={() => router.push('/Cart')} />
+          ) : (
+            <Button small title="Sign in" onPress={() => router.push('/Login')} />
+          )}
+        </View>
       )}
+    >
 
       <Banners items={banners.filter((b) => b.img)} />
 
@@ -187,7 +188,8 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
-  mobileHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 10 },
+  mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
+  mark: { width: 44, height: 30 },
   banners: { borderRadius: radius.lg, flexGrow: 0 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
   dot: { height: 8, borderRadius: 4 },

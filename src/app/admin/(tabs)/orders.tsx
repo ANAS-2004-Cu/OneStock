@@ -1,16 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
-import { Linking, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Linking, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { AdminOrder, confirmPayment, listOrders, setOrderStatus } from '@/services/admin';
 import { askConfirm, showToast } from '@/store/app';
 import { formatMoney, ORDER_STATUS_META, ORDER_STATUSES, OrderStatus } from '@/utils/shop';
-import { Badge, Button, Card, Chip, Empty, IconName, Loader, Row, Txt } from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, Empty, IconName, Loader, Row, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { usePaged } from '@/hooks/usePaged';
-import { useColors } from '@/theme';
+import { useColors, useLayout } from '@/theme';
 
 export default function AdminOrders() {
   const c = useColors();
+  const { wide } = useLayout();
   const [filter, setFilter] = useState<OrderStatus | 'all'>('all');
   const [expanded, setExpanded] = useState<string | null>(null);
   const { items: orders, loading, reload, hasMore, more } = usePaged(filter, (cursor) => listOrders(filter, cursor));
@@ -48,12 +49,12 @@ export default function AdminOrders() {
 
   return (
     <Screen title="Orders" nav={false} width={1000} onRefresh={reload}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={{ flexGrow: 0 }}>
+      <ChipRow wrap={wide}>
         <Chip label="All" selected={filter === 'all'} onPress={() => setFilter('all')} />
         {ORDER_STATUSES.map((status) => (
           <Chip key={status} label={ORDER_STATUS_META[status].label} color={ORDER_STATUS_META[status].color} selected={filter === status} onPress={() => setFilter(status)} />
         ))}
-      </ScrollView>
+      </ChipRow>
       {loading && !orders.length ? <Loader /> : orders.length === 0 ? <Empty icon="receipt-outline" title="No orders" /> : orders.map((item) => {
         const address = item.addressSnapshot ?? {};
         const open = expanded === item.id;
@@ -109,7 +110,6 @@ export default function AdminOrders() {
 }
 
 const styles = StyleSheet.create({
-  chips: { gap: 8, paddingBottom: 14 },
   line: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   details: { borderTopWidth: 1, marginTop: 12, paddingTop: 10 },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
