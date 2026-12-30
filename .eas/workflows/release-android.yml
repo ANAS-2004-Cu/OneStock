@@ -1,0 +1,35 @@
+# Builds the Android APK and puts it in GitHub Releases. It never starts by itself:
+#   npx eas-cli workflow:run release-android.yml
+# Needs the GITHUB_TOKEN secret and an Android signing key on EAS; see docs/DEPLOYMENT.md.
+name: Release Android APK
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  apk:
+    name: Android APK
+    type: build
+    params:
+      platform: android
+      profile: preview
+
+  release:
+    name: GitHub release
+    needs: [apk]
+    environment: production # holds the GITHUB_TOKEN secret
+    steps:
+      - uses: eas/checkout
+      - uses: eas/download_build
+        id: download
+        with:
+          build_id: ${{ needs.apk.outputs.build_id }}
+          extensions: [apk]
+      - name: Publish the APK
+        env:
+          APK_PATH: ${{ steps.download.outputs.artifact_path }}
+          VERSION: ${{ needs.apk.outputs.app_version }}
+          BUILD_ID: ${{ needs.apk.outputs.build_id }}
+          COMMIT: ${{ needs.apk.outputs.git_commit_hash }}
+          REPOSITORY: ANAS-2004-Cu/OneStock
+        run: node scripts/release-apk.mjs

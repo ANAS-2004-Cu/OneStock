@@ -10,8 +10,9 @@
 | Cloudflare Workers | السيرفر (`onestock-api`) | dash.cloudflare.com | `src/config.ts` (أو `.env`)، `server/wrangler.toml` |
 | Gemini | الشات بوت | aistudio.google.com/apikey | secret على السيرفر + `server/wrangler.toml` (الموديل) |
 | ImgBB | استضافة الصور | api.imgbb.com | `src/config.ts` (أو `.env`) |
-| Expo / EAS | بناء التطبيق ونشر الموقع | expo.dev | `app.json`، `eas.json` |
-| GitHub | الكود | github.com/ANAS-2004-Cu/OneStock | |
+| Expo / EAS | الموقع الأساسي (onestock-store--anous.expo.app) وبناء الأندرويد | expo.dev | `app.json`، `eas.json`، `.eas/workflows/` |
+| Vercel | الموقع البديل (one-stock.vercel.app) | vercel.com | `vercel.json` |
+| GitHub | الكود وملفات الـAPK (Releases) | github.com/ANAS-2004-Cu/OneStock | secret `GITHUB_TOKEN` على expo.dev |
 
 ## 2. المفاتيح
 

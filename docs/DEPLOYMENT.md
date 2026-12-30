@@ -2,13 +2,15 @@
 
 On Windows use `npm.cmd` / `npx.cmd`.
 
-## Automatic (after the one-time setup below)
+## Websites (automatic on every push to `main`)
 
-| What changed | What happens on push to `main` |
-|---|---|
-| Anything | EAS Workflows (`.eas/workflows/deploy.yml`) publishes the website: https://onestock-store--anous.expo.app |
-| `server/`, `shared/` | Cloudflare Workers Builds deploys the server |
-| `firestore.rules`, indexes | Nothing: deploy by hand (section 2) |
+| Site | Host | Configured in |
+|---|---|---|
+| **Main:** https://onestock-store--anous.expo.app | EAS Hosting | `.eas/workflows/deploy.yml` |
+| Alternative: https://one-stock.vercel.app | Vercel (also makes a preview for other branches) | `vercel.json` |
+
+The server (`server/`, `shared/`) deploys by itself only if Cloudflare Workers Builds is connected (step 3).
+`firestore.rules` and indexes are always deployed by hand (section 2).
 
 **One-time setup**
 
@@ -18,7 +20,23 @@ On Windows use `npm.cmd` / `npx.cmd`.
 3. On dash.cloudflare.com: Workers & Pages > `onestock-api` > Settings > Builds > connect this repository.
    Root directory `server`, deploy command `npx wrangler deploy`, branch `main`.
 
-Android APKs are not built automatically; see "Android APK" below.
+## Android release (only when you run it)
+
+```bash
+npx eas-cli workflow:run release-android.yml
+```
+
+It builds the APK and publishes it in GitHub Releases. The newest one is always at
+https://github.com/ANAS-2004-Cu/OneStock/releases/latest/download/OneStock.apk (after the first run).
+Bump `version` in `app.json` after adding a native library or changing icon, name or permissions.
+Free EAS builds are limited per month.
+
+**One-time setup**
+
+1. Build once by hand so EAS creates the signing key: `npx eas-cli build -p android --profile preview`
+2. github.com > Settings > Developer settings > Fine-grained tokens: only this repository, permission
+   **Contents: Read and write**. Note its expiry date.
+3. expo.dev > project > Environment variables: add `GITHUB_TOKEN`, environment `production`, visibility Secret.
 
 ## Order matters
 
@@ -57,12 +75,6 @@ npx expo export -p web
 
 ```bash
 npx eas-cli deploy --alias anous --prod
-```
-
-## Android APK
-
-```bash
-npx eas-cli build -p android --profile preview
 ```
 
 ## First admin

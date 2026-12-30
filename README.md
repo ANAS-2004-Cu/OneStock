@@ -14,7 +14,13 @@ Everything runs on free plans.
 - Admin panel: dashboard, products, orders, coupons, users, store content
 - Arabic-aware chat, dark mode, phone and desktop layouts
 
-**Website:** https://onestock-store--anous.expo.app
+## Live
+
+| | Address | Host | Updated |
+|---|---|---|---|
+| **Main website** | https://onestock-store--anous.expo.app | EAS Hosting | every push to `main` |
+| Alternative website | https://one-stock.vercel.app | Vercel | every push to `main` |
+| Android app | [Releases](https://github.com/ANAS-2004-Cu/OneStock/releases) | GitHub | when the release workflow is run |
 
 ## Quick start
 
@@ -35,7 +41,7 @@ On Windows PowerShell use `npm.cmd` / `npx.cmd`.
 | [`scripts/`](scripts/README.md) | One-off maintenance scripts |
 | [`docs/`](docs/) | Guides |
 | `assets/` | Images |
-| `.eas/workflows/` | Automatic website deploy |
+| `.eas/workflows/` | Website deploy (automatic) and APK release (manual) |
 | `firestore.rules`, `firestore.indexes.json` | Database security and indexes |
 
 ## Documentation
