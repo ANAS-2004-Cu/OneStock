@@ -32,5 +32,6 @@ export const usePaged = <T,>(key: string, load: (cursor: DocumentSnapshot | null
   // `key` is listed so a new filter or search reloads.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useFocusEffect(useCallback(() => { reload(); }, [reload, key]));
-  return { items, loading, reload, hasMore: Boolean(cursor), more: () => fetchPage(cursor) };
+  // `setItems` lets a screen show a change before the database confirms it.
+  return { items, setItems, loading, reload, hasMore: Boolean(cursor), more: () => fetchPage(cursor) };
 };

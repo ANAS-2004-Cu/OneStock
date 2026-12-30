@@ -7,7 +7,7 @@ import { uploadImage } from '@/services/images';
 import { effectivePriceOf, formatMoney, parseCategories } from '@/utils/shop';
 import { useUserStore } from '@/store/user';
 import { showToast } from '@/store/app';
-import { Button, Card, Chip, IconButton, Input, Loader, Txt } from '@/components/ui';
+import { Button, Card, Chip, IconButton, Input, SkeletonList, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { radius, useColors } from '@/theme';
 
@@ -127,7 +127,7 @@ export default function ProductForm() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <Screen title={id ? 'Edit product' : 'Add product'} back nav={false} width={640}>
-        {loading ? <Loader /> : (
+        {loading ? <SkeletonList count={4} /> : (
           <>
             <Card style={styles.card}>
               {form.image ? <Image source={{ uri: form.image }} style={styles.preview} resizeMode="contain" /> : null}

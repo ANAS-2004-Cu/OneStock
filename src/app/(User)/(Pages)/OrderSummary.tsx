@@ -6,7 +6,7 @@ import { apiPost } from '@/services/server';
 import { askConfirm, showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { formatMoney, normalizeStatus, ORDER_STATUS_META, ORDER_STATUSES, toDate } from '@/utils/shop';
-import { Badge, Button, Card, Empty, IconName, Loader, Row, Txt } from '@/components/ui';
+import { Badge, Button, Card, Empty, IconName, Row, SkeletonList, Txt } from '@/components/ui';
 import { dateLocale, t } from '@/i18n';
 import Screen from '@/components/layout/Screen';
 import { radius, useColors } from '@/theme';
@@ -27,7 +27,6 @@ export default function OrderSummary() {
   const { id } = useLocalSearchParams<{ id?: string }>();
   const userId = useUserStore((state) => state.user?.uid);
   const [order, setOrder] = useState<any>(undefined);
-  const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -47,15 +46,14 @@ export default function OrderSummary() {
       cancelText: 'Keep it',
       danger: true,
       onConfirm: async () => {
-        setCancelling(true);
+        // Shown as cancelled at once; the server has the last word.
+        setOrder({ ...order, status: 'cancelled' });
         try {
           await apiPost('/orders/cancel', { orderId: order.id });
-          setOrder({ ...order, status: 'cancelled' });
           showToast('Order cancelled');
         } catch (error: any) {
+          setOrder(order);
           showToast(error?.message || 'Could not cancel the order', 'error');
-        } finally {
-          setCancelling(false);
         }
       },
     });
@@ -63,7 +61,7 @@ export default function OrderSummary() {
   if (!order) {
     return (
       <Screen title={t('Order')} back width={760}>
-        {order === undefined ? <Loader /> : <Empty icon="receipt-outline" title={t('Order not found')} action={t('My orders')} onAction={() => router.replace('/Orders')} />}
+        {order === undefined ? <SkeletonList height={120} /> : <Empty icon="receipt-outline" title={t('Order not found')} action={t('My orders')} onAction={() => router.replace('/Orders')} />}
       </Screen>
     );
   }
@@ -134,7 +132,7 @@ export default function OrderSummary() {
         <Txt muted>{address.Phone}</Txt>
       </Card>
 
-      {status === 'pending' ? <Button variant="danger" icon="close-circle-outline" title={t('Cancel order')} busy={cancelling} onPress={cancel} /> : null}
+      {status === 'pending' ? <Button variant="danger" icon="close-circle-outline" title={t('Cancel order')} onPress={cancel} /> : null}
     </Screen>
   );
 }

@@ -8,7 +8,7 @@ import { signOutUser } from '@/services/firebase/auth';
 import { askConfirm, showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { formatMoney, ORDER_STATUS_META, ORDER_STATUSES } from '@/utils/shop';
-import { Button, Card, IconName, Loader, Txt } from '@/components/ui';
+import { Button, Card, IconName, SkeletonList, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { useLoader } from '@/hooks/useLoader';
 import { useColors, useLayout } from '@/theme';
@@ -56,7 +56,7 @@ export default function Dashboard() {
   return (
     <Screen title="Dashboard" nav={false} width={1000} onRefresh={reload}>
       <Txt muted style={{ marginBottom: 14 }}>Welcome, {user?.username || user?.email}</Txt>
-      {loading && !data ? <Loader /> : (
+      {loading && !data ? <SkeletonList count={4} /> : (
         <>
           <View style={styles.stats}>
             {stats.map((stat) => (

@@ -6,7 +6,7 @@ import { Banner, getStoreConfig, listProducts, saveStoreFields } from '@/service
 import { uploadImage } from '@/services/images';
 import { Category, parseCategories } from '@/utils/shop';
 import { askConfirm, showToast, useAppStore } from '@/store/app';
-import { Button, Card, Chip, IconButton, Input, Loader, Txt } from '@/components/ui';
+import { Button, Card, Chip, IconButton, Input, SkeletonList, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { getProductsByIds } from '@/services/firebase/products';
 import { useLoader } from '@/hooks/useLoader';
@@ -113,7 +113,7 @@ export default function AdminStore() {
   if (!data) {
     return (
       <Screen title="Store" nav={false} width={800}>
-        <Loader />
+        <SkeletonList count={4} />
       </Screen>
     );
   }

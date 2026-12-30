@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { StyleSheet, Switch, View } from 'react-native';
 import { Coupon, COUPON_CODE, CouponAudience, couponConditions, couponTitle, CouponType, normalizeCode } from '@shared/coupons';
-import { Badge, Button, Card, Chip, Empty, IconButton, Input, Loader, Sheet, Txt } from '@/components/ui';
+import { Badge, Button, Card, Chip, Empty, IconButton, Input, SkeletonList, Sheet, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { useLoader } from '@/hooks/useLoader';
 import { deleteCoupon, listCoupons, saveCoupon, setCouponActive } from '@/services/admin';
@@ -112,7 +112,7 @@ export default function AdminCoupons() {
 
   return (
     <Screen title="Coupons" nav={false} width={900} onRefresh={reload} right={<Button small icon="add" title="New coupon" onPress={() => open(blank, true)} />}>
-      {loading && !data ? <Loader /> : !data?.length ? <Empty icon="gift-outline" title="No coupons yet" /> : data.map((coupon) => (
+      {loading && !data ? <SkeletonList count={4} /> : !data?.length ? <Empty icon="gift-outline" title="No coupons yet" /> : data.map((coupon) => (
         <Card key={coupon.code} style={styles.card}>
           <View style={styles.line}>
             <Txt weight="800" size={17} style={{ flex: 1 }}>{coupon.code}</Txt>

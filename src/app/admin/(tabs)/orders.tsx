@@ -4,7 +4,7 @@ import { Image, Linking, StyleSheet, TouchableOpacity, View } from 'react-native
 import { AdminOrder, confirmPayment, listOrders, searchOrders, setOrderStatus } from '@/services/admin';
 import { askConfirm, showToast } from '@/store/app';
 import { formatMoney, ORDER_STATUS_META, ORDER_STATUSES, OrderStatus } from '@/utils/shop';
-import { Badge, Button, Card, Chip, ChipRow, Empty, IconName, Input, Loader, Row, Txt } from '@/components/ui';
+import { Badge, Button, Card, Chip, ChipRow, Empty, IconName, Input, SkeletonList, Row, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { useDebounced } from '@/hooks/useDebounced';
 import { usePaged } from '@/hooks/usePaged';
@@ -28,20 +28,24 @@ export default function AdminOrders() {
   const [expanded, setExpanded] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim());
-  const { items: orders, loading, reload, hasMore, more } = usePaged(`${filter}|${term}`,
+  const { items: orders, setItems, loading, reload, hasMore, more } = usePaged(`${filter}|${term}`,
     (cursor) => (term ? searchOrders(term, filter) : listOrders(filter, cursor)));
+
+  /** Shows the change at once and reloads the truth if saving fails. */
+  const update = async (id: string, fields: Partial<AdminOrder>, save: () => Promise<unknown>, done: string) => {
+    setItems((list) => list.map((o) => (o.id === id ? { ...o, ...fields } : o)));
+    try {
+      await save();
+      showToast(done);
+    } catch (error: any) {
+      showToast(error?.message || 'Failed to update order', 'error');
+    }
+    reload();
+  };
 
   const change = (order: AdminOrder, status: OrderStatus) => {
     if (status === order.status) return;
-    const apply = async () => {
-      try {
-        await setOrderStatus(order.id, status);
-        showToast('Order updated');
-        reload();
-      } catch (error: any) {
-        showToast(error?.message || 'Failed to update order', 'error');
-      }
-    };
+    const apply = () => update(order.id, { status }, () => setOrderStatus(order.id, status), 'Order updated');
     if (status === 'cancelled') {
       askConfirm({ title: 'Cancel order', message: 'Cancel this order and return its items to stock?', confirmText: 'Cancel order', cancelText: 'Keep', danger: true, onConfirm: apply });
     } else apply();
@@ -51,15 +55,7 @@ export default function AdminOrders() {
     askConfirm({
       title: 'Confirm payment',
       message: `Did ${formatMoney(order.total)} arrive in your account?`,
-      onConfirm: async () => {
-        try {
-          await confirmPayment(order.id);
-          showToast('Payment confirmed');
-          reload();
-        } catch (error: any) {
-          showToast(error?.message || 'Failed to update order', 'error');
-        }
-      },
+      onConfirm: () => update(order.id, { paymentStatus: 'paid' }, () => confirmPayment(order.id), 'Payment confirmed'),
     });
 
   return (
@@ -80,7 +76,7 @@ export default function AdminOrders() {
         </>
       )}
     >
-      {loading && !orders.length ? <Loader /> : orders.length === 0 ? <Empty icon="receipt-outline" title={term ? 'No orders match' : 'No orders'} /> : orders.map((item) => {
+      {loading && !orders.length ? <SkeletonList count={4} /> : orders.length === 0 ? <Empty icon="receipt-outline" title={term ? 'No orders match' : 'No orders'} /> : orders.map((item) => {
         const address = item.addressSnapshot ?? {};
         const open = expanded === item.id;
         const meta = ORDER_STATUS_META[item.status];

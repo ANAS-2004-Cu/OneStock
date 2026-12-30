@@ -6,7 +6,7 @@ import { fetchUserOrders } from '@/services/firebase/orders';
 import { showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { formatMoney, normalizeStatus, ORDER_STATUS_META, toDate } from '@/utils/shop';
-import { Badge, Card, Empty, IconName, Loader, Txt } from '@/components/ui';
+import { Badge, Card, Empty, IconName, SkeletonList, Txt } from '@/components/ui';
 import { dateLocale, t } from '@/i18n';
 import Screen from '@/components/layout/Screen';
 import { radius, useColors } from '@/theme';
@@ -30,7 +30,7 @@ export default function Orders() {
 
   return (
     <Screen title={t('My orders')} back width={760} onRefresh={load}>
-      {orders === null ? <Loader /> : orders.length === 0 ? (
+      {orders === null ? <SkeletonList height={160} /> : orders.length === 0 ? (
         <Empty icon="receipt-outline" title={t('No orders yet')} action={t('Start shopping')} onAction={() => router.replace('/Home')} />
       ) : (
         <>

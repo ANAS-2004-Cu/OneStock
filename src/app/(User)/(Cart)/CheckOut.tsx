@@ -11,7 +11,7 @@ import { effectivePriceOf, formatMoney } from '@/utils/shop';
 import { apiPost } from '@/services/server';
 import { placeOrder } from '@/features/shop/placeOrder';
 import { useCartProducts } from '@/hooks/useCartProducts';
-import { Badge, Button, Card, Empty, Input, IconName, Loader, Row, Sheet, Txt } from '@/components/ui';
+import { Badge, Button, Card, Empty, Input, IconName, Row, SkeletonList, Sheet, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { radius, useColors, useLayout } from '@/theme';
 
@@ -122,7 +122,7 @@ export default function Checkout() {
 
   return (
     <Screen title={t('Checkout')} back width={1000}>
-      {loading && !items.length ? <Loader /> : !items.length && !done ? (
+      {loading && !items.length ? <SkeletonList height={150} /> : !items.length && !done ? (
         <Empty icon="cart-outline" title={t('Your cart is empty')} action={t('Start shopping')} onAction={() => router.replace('/Home')} />
       ) : (
         <View style={[styles.columns, wide && { flexDirection: 'row', alignItems: 'flex-start' }]}>

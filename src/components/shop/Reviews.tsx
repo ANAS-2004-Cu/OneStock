@@ -5,7 +5,7 @@ import { addProductReview, deleteProductReview, getProductReviews, updateProduct
 import { askConfirm, showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { useColors } from '@/theme';
-import { Avatar, Button, Card, IconButton, Input, Loader, Sheet, Txt } from '@/components/ui';
+import { Avatar, Button, Card, IconButton, Input, Sheet, SkeletonList, Txt } from '@/components/ui';
 
 import { dateLocale, t } from '@/i18n';
 const PAGE_SIZE = 10;
@@ -31,7 +31,6 @@ const Reviews = ({ productId }: { productId: string }) => {
   const [open, setOpen] = useState(false);
   const [rating, setRating] = useState(0);
   const [comment, setComment] = useState('');
-  const [saving, setSaving] = useState(false);
 
   const mine = reviews.find((review) => review.userId === userId);
   const average = reviews.length ? reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / reviews.length : 0;
@@ -61,17 +60,21 @@ const Reviews = ({ productId }: { productId: string }) => {
   const save = async () => {
     if (!userId) return;
     if (!rating || !comment.trim()) return showToast('Choose a rating and write a comment', 'error');
-    setSaving(true);
+    const before = reviews;
     const payload = { rating, comment: comment.trim(), username: user?.username, userImage: user?.image };
+    // Shown at once, then replaced by the saved copy (or removed if saving fails).
+    const draft = { ...mine, ...payload, id: mine?.id ?? 'saving', userId, createdAt: mine?.createdAt ?? new Date().toISOString() };
+    setReviews((prev) => (mine ? prev.map((r) => (r.id === mine.id ? draft : r)) : [draft, ...prev]));
+    setOpen(false);
     const response: any = mine
       ? await updateProductReview(mine.id, userId, payload)
       : await addProductReview(productId, userId, payload);
-    setSaving(false);
-    if (!response.success) return showToast(response.error || 'Could not save your review', 'error');
-    if (response.review) {
-      setReviews((prev) => (mine ? prev.map((r) => (r.id === mine.id ? response.review : r)) : [response.review, ...prev]));
+    if (!response.success) {
+      setReviews(before);
+      setOpen(true);
+      return showToast(response.error || 'Could not save your review', 'error');
     }
-    setOpen(false);
+    if (response.review) setReviews((prev) => prev.map((r) => (r.id === draft.id ? response.review : r)));
     showToast('Review saved');
   };
 
@@ -81,9 +84,13 @@ const Reviews = ({ productId }: { productId: string }) => {
       confirmText: 'Delete',
       danger: true,
       onConfirm: async () => {
-        const response = await deleteProductReview(id, userId as string);
-        if (!response.success) return showToast(response.error || 'Could not delete the review', 'error');
+        const before = reviews;
         setReviews((prev) => prev.filter((r) => r.id !== id));
+        const response = await deleteProductReview(id, userId as string);
+        if (!response.success) {
+          setReviews(before);
+          showToast(response.error || 'Could not delete the review', 'error');
+        }
       },
     });
 
@@ -102,7 +109,7 @@ const Reviews = ({ productId }: { productId: string }) => {
         <Button small variant="soft" icon="create-outline" title={t(mine ? 'Edit my review' : 'Write a review')} onPress={openForm} />
       </View>
 
-      {loading ? <Loader /> : null}
+      {loading ? <SkeletonList count={2} height={84} /> : null}
       {!loading && !reviews.length ? <Txt muted>{t('No reviews yet. Be the first.')}</Txt> : null}
 
       {reviews.map((review) => (
@@ -116,12 +123,12 @@ const Reviews = ({ productId }: { productId: string }) => {
             <Stars value={review.rating} size={14} />
             <Txt>{review.comment}</Txt>
           </View>
-          {review.userId === userId && <IconButton icon="trash-outline" color={c.danger} label={t('Delete my review')} onPress={() => remove(review.id)} />}
+          {review.userId === userId && review.id !== 'saving' && <IconButton icon="trash-outline" color={c.danger} label={t('Delete my review')} onPress={() => remove(review.id)} />}
         </Card>
       ))}
       {hasMore && <Button variant="ghost" title={t('More reviews')} onPress={() => load(cursor)} />}
 
-      <Sheet visible={open} onClose={() => setOpen(false)} title={t(mine ? 'Edit your review' : 'Write a review')} footer={<Button title={t('Save review')} busy={saving} onPress={save} />}>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={t(mine ? 'Edit your review' : 'Write a review')} footer={<Button title={t('Save review')} onPress={save} />}>
         <View style={{ alignItems: 'center', marginVertical: 12 }}>
           <Stars value={rating} size={36} onSelect={setRating} />
         </View>

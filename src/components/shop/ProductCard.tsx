@@ -8,6 +8,7 @@ import { useUserStore } from '@/store/user';
 import { stockOf } from '@/utils/shop';
 import { MAX_WIDTH, radius, useColors, useLayout } from '@/theme';
 import { Button, Price, Skeleton, Txt } from '@/components/ui';
+import { Pop, PressableScale } from '@/components/ui/motion';
 import { addToCart, quantityOf, setCartQuantity, toggleFavorite, useCart } from '@/features/shop/cart';
 
 export const GRID_GAP = 12;
@@ -33,7 +34,7 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
   return (
     <View style={[styles.card, { width, backgroundColor: c.surface, borderColor: c.border }]}>
       {/* The buttons are siblings of the link: nested buttons are invalid on the web. */}
-      <TouchableOpacity onPress={open} accessibilityRole="link" accessibilityLabel={item.name}>
+      <PressableScale scaleTo={0.97} onPress={open} accessibilityRole="link" accessibilityLabel={item.name}>
         <View style={[styles.imageBox, { height: width * 0.9 }]}>
           {item.image ? <Image source={{ uri: item.image }} style={styles.image} resizeMode="contain" />
             : <Ionicons name="image-outline" size={36} color="#B4BECB" />}
@@ -45,7 +46,7 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
             {stock <= 0 ? t('Out of stock') : stock <= 5 ? t('Only {n} left', { n: stock }) : ''}
           </Txt>
         </View>
-      </TouchableOpacity>
+      </PressableScale>
 
       {Number(item.discount) > 0 ? (
         <View style={[styles.discount, { backgroundColor: c.accent }]}>
@@ -57,7 +58,7 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
         onPress={() => toggleFavorite(item.id)}
         accessibilityLabel={t(favorite ? 'Remove from wishlist' : 'Add to wishlist')}
       >
-        <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={19} color={favorite ? '#D93636' : '#617083'} />
+        <Pop value={favorite}><Ionicons name={favorite ? 'heart' : 'heart-outline'} size={19} color={favorite ? '#D93636' : '#617083'} /></Pop>
       </TouchableOpacity>
 
       <View style={styles.action}>
@@ -66,7 +67,7 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
             <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity - 1)} accessibilityLabel={t('Decrease quantity')}>
               <Ionicons name={quantity === 1 ? 'trash-outline' : 'remove'} size={18} color={c.primary} />
             </TouchableOpacity>
-            <Txt weight="800" color={c.primary}>{quantity}</Txt>
+            <Pop value={quantity}><Txt weight="800" color={c.primary}>{quantity}</Txt></Pop>
             <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity + 1)} accessibilityLabel={t('Increase quantity')}>
               <Ionicons name="add" size={18} color={c.primary} />
             </TouchableOpacity>

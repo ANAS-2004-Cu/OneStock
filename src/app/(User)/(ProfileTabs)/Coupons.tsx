@@ -1,7 +1,7 @@
 import { router, useFocusEffect } from 'expo-router';
 import React, { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { Button, Card, Empty, Loader, Txt } from '@/components/ui';
+import { Button, Card, Empty, SkeletonList, Txt } from '@/components/ui';
 import { t } from '@/i18n';
 import Screen from '@/components/layout/Screen';
 import { apiPost } from '@/services/server';
@@ -30,7 +30,7 @@ export default function Coupons() {
 
   return (
     <Screen title={t('My coupons')} back width={640} onRefresh={load}>
-      {coupons === null ? <Loader /> : coupons.length === 0 ? (
+      {coupons === null ? <SkeletonList height={140} /> : coupons.length === 0 ? (
         <Empty icon="pricetag-outline" title={t('No coupons right now')} text={t('Offers made for you will show up here.')} action={signedIn ? undefined : t('Sign in')} onAction={() => router.push('/Login')} />
       ) : coupons.map((coupon) => (
         <Card key={coupon.code} style={styles.card}>

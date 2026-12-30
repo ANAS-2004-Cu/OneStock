@@ -5,7 +5,7 @@ import { Image, StyleSheet, TouchableOpacity, View } from 'react-native';
 import { deleteProduct, listProducts } from '@/services/admin';
 import { askConfirm, showToast } from '@/store/app';
 import { effectivePriceOf, formatMoney, stockOf } from '@/utils/shop';
-import { Badge, Button, Card, Empty, IconButton, Input, Loader, Txt } from '@/components/ui';
+import { Badge, Button, Card, Empty, IconButton, Input, SkeletonList, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { useDebounced } from '@/hooks/useDebounced';
 import { usePaged } from '@/hooks/usePaged';
@@ -15,7 +15,7 @@ export default function AdminProducts() {
   const c = useColors();
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim().toLowerCase());
-  const { items: products, loading, reload, hasMore, more } = usePaged(term, (cursor) => listProducts(term, cursor));
+  const { items: products, setItems, loading, reload, hasMore, more } = usePaged(term, (cursor) => listProducts(term, cursor));
 
   const remove = (id: string, name: string) =>
     askConfirm({
@@ -24,19 +24,20 @@ export default function AdminProducts() {
       confirmText: 'Delete',
       danger: true,
       onConfirm: async () => {
+        setItems((list) => list.filter((p) => p.id !== id));
         try {
           await deleteProduct(id);
           showToast('Product deleted');
-          reload();
         } catch (error: any) {
           showToast(error?.message || 'Failed to delete', 'error');
         }
+        reload();
       },
     });
 
   return (
     <Screen title="Products" nav={false} width={1000} onRefresh={reload} right={<Button small icon="add" title="Add product" onPress={() => router.push('/admin/product-form')} />} top={<Input icon="search" placeholder="Search by name or category" value={search} onChangeText={setSearch} containerStyle={{ marginBottom: 10 }} />}>
-      {loading && !products.length ? <Loader /> : products.length === 0 ? <Empty icon="pricetags-outline" title="No products found" /> : products.map((item) => {
+      {loading && !products.length ? <SkeletonList count={4} /> : products.length === 0 ? <Empty icon="pricetags-outline" title="No products found" /> : products.map((item) => {
         const stock = stockOf(item.stockQuantity);
         return (
           <Card key={item.id} style={styles.row}>

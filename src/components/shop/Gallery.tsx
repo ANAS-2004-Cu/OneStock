@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { Image, Modal, ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { t } from '@/i18n';
 import { IconButton } from '@/components/ui';
 import { radius, useColors } from '@/theme';
@@ -8,6 +9,7 @@ import { radius, useColors } from '@/theme';
 /** The photos of a product: a large one, thumbnails to switch, and a full screen view. */
 const Gallery = ({ images, height }: { images: string[]; height: number }) => {
   const c = useColors();
+  const insets = useSafeAreaInsets();
   const [index, setIndex] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const current = images[index] ?? images[0];
@@ -39,9 +41,9 @@ const Gallery = ({ images, height }: { images: string[]; height: number }) => {
       ) : null}
 
       <Modal visible={zoomed} transparent animationType="fade" onRequestClose={() => setZoomed(false)}>
-        <View style={styles.viewer}>
+        <View style={[styles.viewer, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 16 }]}>
           <Image source={{ uri: current }} style={styles.image} resizeMode="contain" />
-          <IconButton filled icon="close" label={t('Close')} onPress={() => setZoomed(false)} style={styles.close} />
+          <IconButton filled icon="close" label={t('Close')} onPress={() => setZoomed(false)} style={[styles.close, { top: insets.top + 20 }]} />
           {images.length > 1 ? (
             <View style={styles.arrows}>
               <IconButton filled icon="chevron-back" label={t('Previous image')} onPress={() => step(-1)} />
@@ -62,6 +64,6 @@ const styles = StyleSheet.create({
   image: { width: '100%', height: '100%' },
   thumb: { width: 68, height: 68, borderRadius: radius.md, borderWidth: 2, backgroundColor: '#fff', padding: 4 },
   viewer: { flex: 1, backgroundColor: 'rgba(0,0,0,0.92)', padding: 16 },
-  close: { position: 'absolute', top: 40, end: 20 },
+  close: { position: 'absolute', end: 20 },
   arrows: { flexDirection: 'row', justifyContent: 'center', gap: 24, paddingVertical: 16 },
 });

@@ -1,13 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text,
+  ActivityIndicator, Animated, Image, Modal, Platform, ScrollView, StyleProp, StyleSheet, Text,
   TextInput, TextInputProps, TextStyle, TouchableOpacity, View, ViewStyle,
 } from 'react-native';
 import { isRTL, t } from '@/i18n';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { closeDialog, useAppStore } from '@/store/app';
+import { Pop, PressableScale, spring } from './motion';
 import { effectivePriceOf, formatMoney } from '@/utils/shop';
-import { radius, useColors, useLayout } from '@/theme';
+import { radius, useColors } from '@/theme';
+
+export { Sheet } from './Sheet';
 
 export type IconName = React.ComponentProps<typeof Ionicons>['name'];
 
@@ -42,7 +46,7 @@ export const Button = ({ title, onPress, icon, variant = 'primary', busy, disabl
     ghost: { bg: 'transparent', border: 'transparent', fg: c.primary },
   }[variant];
   return (
-    <TouchableOpacity
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={title}
       onPress={onPress}
@@ -55,7 +59,7 @@ export const Button = ({ title, onPress, icon, variant = 'primary', busy, disabl
           <Text style={{ color: look.fg, fontWeight: '700', fontSize: small ? 13 : 15 }}>{title}</Text>
         </>
       )}
-    </TouchableOpacity>
+    </PressableScale>
   );
 };
 
@@ -65,7 +69,8 @@ export const IconButton = ({ icon, onPress, label, color, badge, filled, size = 
 }) => {
   const c = useColors();
   return (
-    <TouchableOpacity
+    <PressableScale
+      scaleTo={0.85}
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={onPress}
@@ -74,11 +79,11 @@ export const IconButton = ({ icon, onPress, label, color, badge, filled, size = 
     >
       <Ionicons name={icon} size={size} color={color ?? c.text} />
       {badge ? (
-        <View style={[styles.iconBadge, { backgroundColor: c.accent }]}>
+        <Pop value={badge} style={[styles.iconBadge, { backgroundColor: c.accent }]}>
           <Text style={styles.iconBadgeText}>{badge > 99 ? '99+' : badge}</Text>
-        </View>
+        </Pop>
       ) : null}
-    </TouchableOpacity>
+    </PressableScale>
   );
 };
 
@@ -119,7 +124,7 @@ export const Chip = ({ label, selected, onPress, color, icon }: {
   const c = useColors();
   const tint = color ?? c.primary;
   return (
-    <TouchableOpacity
+    <PressableScale
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected: Boolean(selected) }}
@@ -128,7 +133,7 @@ export const Chip = ({ label, selected, onPress, color, icon }: {
     >
       {icon ? <Ionicons name={icon} size={15} color={selected ? '#fff' : c.muted} /> : null}
       <Text style={{ color: selected ? '#fff' : c.text, fontWeight: '600', fontSize: 13 }}>{label}</Text>
-    </TouchableOpacity>
+    </PressableScale>
   );
 };
 
@@ -224,29 +229,33 @@ export const Skeleton = ({ style }: { style?: StyleProp<ViewStyle> }) => {
   return <Animated.View style={[{ backgroundColor: c.dark ? c.surfaceAlt : '#E4E8EE', borderRadius: radius.sm, opacity }, style]} />;
 };
 
-/** Bottom sheet on phones, centred dialog on wide screens. */
-export const Sheet = ({ visible, onClose, title, children, footer }: {
-  visible: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode;
-}) => {
+/** Drops in from the top, below the status bar. */
+const Toast = () => {
   const c = useColors();
-  const { wide, height } = useLayout();
+  const insets = useSafeAreaInsets();
+  const toast = useAppStore((state) => state.toast);
+  const [drop] = useState(() => new Animated.Value(0));
+  useEffect(() => {
+    spring(drop, 1, 10).start();
+  }, [drop]);
+  if (!toast) return null;
+  const color = toast.type === 'error' ? c.danger : c.success;
   return (
-    <Modal visible={visible} transparent animationType={wide ? 'fade' : 'slide'} onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={[styles.sheetRoot, { justifyContent: wide ? 'center' : 'flex-end', backgroundColor: c.overlay }]}
-      >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('Close')} />
-        <View style={[styles.sheet, { backgroundColor: c.bg, maxHeight: height * 0.9 }, wide && styles.sheetWide]}>
-          <View style={styles.sheetHeader}>
-            <Txt size={18} weight="800">{title}</Txt>
-            <IconButton icon="close" label={t('Close')} onPress={onClose} />
-          </View>
-          <ScrollView contentContainerStyle={{ paddingBottom: 8 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
-          {footer ? <View style={{ paddingTop: 12 }}>{footer}</View> : null}
-        </View>
-      </KeyboardAvoidingView>
-    </Modal>
+    <Animated.View
+      pointerEvents="box-none"
+      accessibilityLiveRegion="polite"
+      style={[styles.toastWrap, { top: insets.top + 12, opacity: drop, transform: [{ translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-40, 0] }) }] }]}
+    >
+      <View style={[styles.toast, { backgroundColor: color }]}>
+        <Ionicons name={toast.type === 'error' ? 'alert-circle' : 'checkmark-circle'} size={20} color="#fff" />
+        <Text style={styles.toastText}>{toast.message}</Text>
+        {toast.action ? (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel={toast.action.label} onPress={toast.action.onPress} style={styles.toastAction} hitSlop={8}>
+            <Text style={{ color, fontWeight: '800', fontSize: 13 }}>{toast.action.label}</Text>
+          </TouchableOpacity>
+        ) : null}
+      </View>
+    </Animated.View>
   );
 };
 
@@ -276,22 +285,17 @@ export const Overlays = () => {
           </View>
         </Modal>
       ) : null}
-      {toast ? (
-        <View key={toast.key} pointerEvents="box-none" style={styles.toastWrap} accessibilityLiveRegion="polite">
-          <View style={[styles.toast, { backgroundColor: toast.type === 'error' ? c.danger : c.success }]}>
-            <Ionicons name={toast.type === 'error' ? 'alert-circle' : 'checkmark-circle'} size={20} color="#fff" />
-            <Text style={styles.toastText}>{toast.message}</Text>
-            {toast.action ? (
-              <TouchableOpacity accessibilityRole="button" accessibilityLabel={toast.action.label} onPress={toast.action.onPress} style={styles.toastAction} hitSlop={8}>
-                <Text style={{ color: toast.type === 'error' ? c.danger : c.success, fontWeight: '800', fontSize: 13 }}>{toast.action.label}</Text>
-              </TouchableOpacity>
-            ) : null}
-          </View>
-        </View>
-      ) : null}
+      {toast ? <Toast key={toast.key} /> : null}
     </>
   );
 };
+
+/** Placeholder rows for a list that is on its way. */
+export const SkeletonList = ({ count = 3, height = 96 }: { count?: number; height?: number }) => (
+  <View style={{ gap: 12, paddingVertical: 6 }} accessibilityLabel="loading">
+    {Array.from({ length: count }, (_, i) => <Skeleton key={i} style={{ height, borderRadius: radius.lg }} />)}
+  </View>
+);
 
 const styles = StyleSheet.create({
   button: {
@@ -320,12 +324,10 @@ const styles = StyleSheet.create({
   emptyIcon: { width: 76, height: 76, borderRadius: 38, alignItems: 'center', justifyContent: 'center', marginBottom: 16 },
   avatar: { alignItems: 'center', justifyContent: 'center' },
   sheetRoot: { flex: 1 },
-  sheet: { padding: 18, borderTopLeftRadius: 24, borderTopRightRadius: 24 },
   sheetWide: { alignSelf: 'center', width: 520, borderBottomLeftRadius: 24, borderBottomRightRadius: 24 },
-  sheetHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
   dialog: { width: '100%', maxWidth: 380, borderRadius: radius.lg, padding: 20 },
   dialogActions: { flexDirection: 'row', gap: 10, marginTop: 20 },
-  toastWrap: { position: 'absolute', top: Platform.OS === 'web' ? 20 : 50, left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 1000 },
+  toastWrap: { position: 'absolute', left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 1000 },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 440, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 16 },
   toastAction: { backgroundColor: '#fff', borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 10 },
   toastText: { color: '#fff', fontWeight: '600', flexShrink: 1 },

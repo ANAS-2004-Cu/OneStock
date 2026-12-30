@@ -4,7 +4,7 @@ import { AdminUser, listUsers, setUserFlags } from '@/services/admin';
 import { askConfirm, showToast } from '@/store/app';
 import { apiPost } from '@/services/server';
 import { useUserStore } from '@/store/user';
-import { Avatar, Badge, Button, Card, Empty, Input, Loader, Txt } from '@/components/ui';
+import { Avatar, Badge, Button, Card, Empty, Input, SkeletonList, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { useDebounced } from '@/hooks/useDebounced';
 import { usePaged } from '@/hooks/usePaged';
@@ -15,20 +15,21 @@ export default function AdminUsers() {
   const myId = useUserStore((state) => state.user?.uid);
   const [search, setSearch] = useState('');
   const term = useDebounced(search.trim());
-  const { items: users, loading, reload, hasMore, more } = usePaged(term, (cursor) => listUsers(term, cursor));
+  const { items: users, setItems, loading, reload, hasMore, more } = usePaged(term, (cursor) => listUsers(term, cursor));
 
   const change = (user: AdminUser, flags: { isAdmin?: boolean; isBlocked?: boolean }, question: string) =>
     askConfirm({
       title: user.username || user.email || 'User',
       message: question,
       onConfirm: async () => {
+        setItems((list) => list.map((u) => (u.id === user.id ? { ...u, ...flags } : u)));
         try {
           await setUserFlags(user.id, flags);
           showToast('User updated');
-          reload();
         } catch (error: any) {
           showToast(error?.message || 'Failed to update user', 'error');
         }
+        reload();
       },
     });
 
@@ -51,7 +52,7 @@ export default function AdminUsers() {
 
   return (
     <Screen title="Users" nav={false} width={1000} onRefresh={reload} top={<Input icon="search" placeholder="Email, username or phone (from the start)" value={search} onChangeText={setSearch} containerStyle={{ marginBottom: 10 }} />}>
-      {loading && !users.length ? <Loader /> : users.length === 0 ? <Empty icon="people-outline" title="No users found" /> : users.map((item) => (
+      {loading && !users.length ? <SkeletonList count={4} /> : users.length === 0 ? <Empty icon="people-outline" title="No users found" /> : users.map((item) => (
         <Card key={item.id} style={{ marginBottom: 10 }}>
           <View style={styles.row}>
             <Avatar uri={item.image} name={item.username || item.email} />

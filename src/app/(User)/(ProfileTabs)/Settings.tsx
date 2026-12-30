@@ -62,16 +62,16 @@ export default function Settings() {
   const categories = useAppStore((state) => state.store.categories);
   const user = useUserStore((state) => state.user);
   const [selected, setSelected] = useState<string[]>(() => user?.preferredCategories ?? []);
-  const [saving, setSaving] = useState(false);
 
   const save = async () => {
     if (!user?.uid) return;
-    setSaving(true);
-    const response = await updateUserData(user.uid, { preferredCategories: selected });
-    setSaving(false);
-    if (!response.success) return showToast(response.error || 'Failed to save', 'error');
     useUserStore.getState().setUser({ ...user, preferredCategories: selected });
     showToast('Saved');
+    const response = await updateUserData(user.uid, { preferredCategories: selected });
+    if (!response.success) {
+      useUserStore.getState().setUser(user);
+      showToast(response.error || 'Failed to save', 'error');
+    }
   };
 
   const toggle = (name: string) => setSelected((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
@@ -99,7 +99,7 @@ export default function Settings() {
             <View style={styles.wrap}>
               {categories.map((cat) => <Chip key={cat.name} label={cat.name} selected={selected.includes(cat.name)} onPress={() => toggle(cat.name)} />)}
             </View>
-            <Button title={t('Save')} busy={saving} onPress={save} style={{ marginTop: 14 }} />
+            <Button title={t('Save')} onPress={save} style={{ marginTop: 14 }} />
           </>
         ) : <Button variant="soft" title={t('Sign in to choose')} onPress={() => router.push('/Login')} />}
       </Card>

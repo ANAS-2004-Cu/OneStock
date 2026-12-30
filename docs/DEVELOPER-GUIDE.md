@@ -75,6 +75,10 @@
 
 | عاوز | ابدأ من |
 |---|---|
+| زرار بيتحرك مع الضغط أو حاجة "تنط" | `PressableScale` و`Pop` في `src/components/ui/motion.tsx` |
+| Bottom sheet | `Sheet` من `src/components/ui` (بيتسحب لتحت باللمس) |
+| شكل تحميل | `Skeleton` و`SkeletonList` من `src/components/ui` |
+| تعديل يظهر فوراً (Optimistic) | غيّر الشاشة الأول، احفظ بعدها، ورجّع القديم لو الحفظ فشل (زي `saveField` في `src/features/shop/cart.ts`). الفلوس والأوردر الجديد يستنوا السيرفر |
 | نص جديد يظهر للعميل | اكتبه `t('English text')` وضيف العربي بتاعه في `src/i18n/ar.ts` (لوحة الأدمن إنجليزي بس) |
 | بوابة دفع بالكارت | زرار "Bank card" (قريباً) في `src/app/(User)/(Cart)/CheckOut.tsx`، والدفع نفسه لازم يتأكد في `server/src/orders.js` |
 | صفحة جديدة | ملف في `src/app/` (اسم الملف هو المسار) |

@@ -39,22 +39,39 @@ export const useCartCount = () => cartEntriesOf(useCart()).length;
 export const quantityOf = (cart: unknown, productId: string) =>
   cartEntriesOf(cart).reduce((sum, e) => (e.productId === productId ? sum + e.quantity : sum), 0);
 
-/** Writes a user field optimistically and rolls it back when saving fails. */
+// What the database last accepted, to return to when a later write fails.
+const confirmed: Record<string, unknown> = {};
+const writing: Record<string, number> = {};
+
+/**
+ * Optimistic: the screen changes at once, the database is written behind it, and a failed
+ * write puts the saved value back. The promise is for callers that must know the outcome.
+ */
 const saveField = async (field: 'Cart' | 'Fav', value: unknown, failure: string) => {
   const user = useUserStore.getState().user;
   if (!user?.uid) return false;
+  const uid = String(user.uid);
+  const key = `${uid}/${field}`;
+  if (!writing[key]) confirmed[key] = user[field];
+  writing[key] = (writing[key] ?? 0) + 1;
   useUserStore.getState().setUser({ ...user, [field]: value });
-  const result = await updateUserData(String(user.uid), { [field]: value });
-  if (!result?.success) {
-    useUserStore.getState().setUser(user);
-    showToast(failure, 'error');
+  const result = await updateUserData(uid, { [field]: value });
+  writing[key] -= 1;
+  if (result?.success) {
+    confirmed[key] = value;
+    return true;
   }
-  return Boolean(result?.success);
+  const latest = useUserStore.getState().user;
+  // A newer change is left alone: its own write decides.
+  if (latest?.uid === uid && latest[field] === value) useUserStore.getState().setUser({ ...latest, [field]: confirmed[key] as never });
+  showToast(failure, 'error');
+  return false;
 };
 
-const saveCart = async (cart: CartEntry[], failure = 'Failed to update cart') => {
-  if (useUserStore.getState().user) return saveField('Cart', cart, failure);
-  useUserStore.setState({ guestCart: cart });
+/** Changes the cart now; an account's copy is saved in the background. */
+const saveCart = (cart: CartEntry[], failure = 'Failed to update cart') => {
+  if (useUserStore.getState().user) saveField('Cart', cart, failure);
+  else useUserStore.setState({ guestCart: cart });
   return true;
 };
 
@@ -128,7 +145,8 @@ export const toggleFavorite = async (productId: string) => {
   const id = String(productId);
   const favorites = (user.Fav ?? []).map(String);
   const removing = favorites.includes(id);
-  const ok = await saveField('Fav', removing ? favorites.filter((f) => f !== id) : [...favorites, id], 'Failed to update favorites');
-  if (ok) showToast(removing ? 'Removed from wishlist' : 'Added to wishlist');
-  return ok;
+  // Announced at once; a failed save replaces this with the error.
+  showToast(removing ? 'Removed from wishlist' : 'Added to wishlist');
+  saveField('Fav', removing ? favorites.filter((f) => f !== id) : [...favorites, id], 'Failed to update favorites');
+  return true;
 };

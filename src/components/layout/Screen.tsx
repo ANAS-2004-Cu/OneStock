@@ -131,7 +131,7 @@ const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true
   );
 
   return (
-    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: showNav ? 0 : insets.top }}>
+    <View style={{ flex: 1, backgroundColor: c.bg, paddingTop: showNav ? 0 : insets.top, paddingLeft: insets.left, paddingRight: insets.right }}>
       {showNav ? <TopNav /> : null}
       {top ? (
         <View style={[styles.top, { backgroundColor: c.bg, borderBottomColor: c.border }]}>
@@ -144,7 +144,7 @@ const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true
       {scroll ? (
         <ScrollView
           style={{ flex: 1 }}
-          contentContainerStyle={styles.scroll}
+          contentContainerStyle={[styles.scroll, !footer && { paddingBottom: 32 + insets.bottom }]}
           keyboardShouldPersistTaps="handled"
           refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={refresh} /> : undefined}
         >
@@ -153,7 +153,7 @@ const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true
       ) : body}
       {footer ? (
         <View style={{ backgroundColor: c.surface, borderTopWidth: 1, borderTopColor: c.border }}>
-          <View style={[styles.footer, { maxWidth: width }]}>{footer}</View>
+          <View style={[styles.footer, { maxWidth: width, paddingBottom: 12 + insets.bottom }]}>{footer}</View>
         </View>
       ) : null}
     </View>
