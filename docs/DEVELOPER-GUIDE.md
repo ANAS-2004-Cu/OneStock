@@ -118,3 +118,4 @@ EXPO_PUBLIC_FIREBASE_EMULATOR_HOST=127.0.0.1
 | الشات: `not configured` | `GEMINI_API_KEY` مش متحط |
 | الشات: `Could not reach` | اسم الموديل أو المفتاح؛ `wrangler tail` هيطبع السبب |
 | أوردرات قديمة مش في الإحصائيات | Dashboard ثم Repair data مرة واحدة |
+| Expo: `GitHub repository ... could not be found` | github.com/settings/installations ثم Expo ثم Configure: ادّيله ريبو OneStock، وبعدين Disconnect وConnect في إعدادات GitHub على expo.dev |
