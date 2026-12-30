@@ -1,26 +1,10 @@
-# Runs on every push to main that changes the app:
-#   web     publishes the website (same address every time)
-#   update  sends the new JavaScript to installed Android apps (over the air)
-#   apk     builds a new APK, and `release` puts it in GitHub Releases
-# Server, rules and docs changes do not start it. See docs/DEPLOYMENT.md.
-name: Deploy app
+# Publishes the website on every push to main: https://onestock-store--anous.expo.app
+# In that address "onestock-store" is the project's site name and "anous" is the alias below.
+name: Deploy website
 
 on:
   push:
     branches: ['main']
-    paths:
-      - 'src/**'
-      - 'shared/**'
-      - 'assets/**'
-      - 'app.json'
-      - 'eas.json'
-      - 'package.json'
-      - 'package-lock.json'
-      - 'babel.config.js'
-      - 'metro.config.js'
-      - 'tsconfig.json'
-      - 'scripts/release-apk.mjs'
-      - '.eas/workflows/**'
   workflow_dispatch: {}
 
 # A newer push replaces a run that has not finished.
@@ -33,39 +17,5 @@ jobs:
     name: Website
     type: deploy
     params:
+      alias: anous
       prod: true
-
-  update:
-    name: Over-the-air update
-    type: update
-    environment: preview
-    params:
-      channel: preview
-      platform: android
-
-  apk:
-    name: Android APK
-    type: build
-    params:
-      platform: android
-      profile: preview
-
-  release:
-    name: GitHub release
-    needs: [apk]
-    environment: production # holds the GITHUB_TOKEN secret
-    steps:
-      - uses: eas/checkout
-      - uses: eas/download_build
-        id: download
-        with:
-          build_id: ${{ needs.apk.outputs.build_id }}
-          extensions: [apk]
-      - name: Publish the APK
-        env:
-          APK_PATH: ${{ steps.download.outputs.artifact_path }}
-          VERSION: ${{ needs.apk.outputs.app_version }}
-          BUILD_ID: ${{ needs.apk.outputs.build_id }}
-          COMMIT: ${{ needs.apk.outputs.git_commit_hash }}
-          REPOSITORY: ANAS-2004-Cu/OneStock
-        run: node scripts/release-apk.mjs
