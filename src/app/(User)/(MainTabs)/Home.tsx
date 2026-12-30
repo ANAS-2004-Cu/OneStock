@@ -32,11 +32,26 @@ const openBanner = (item: Banner) => {
   }
 };
 
+/** Width / height of each banner picture, as far as they have been read. */
+const useImageRatios = (items: Banner[]) => {
+  const [ratios, setRatios] = useState<Record<string, number>>({});
+  useEffect(() => {
+    items.forEach(({ img = '' }) => Image.getSize(img, (w, h) => {
+      if (w && h) setRatios((known) => (known[img] ? known : { ...known, [img]: w / h }));
+    }, () => {}));
+  }, [items]);
+  return items.map(({ img = '' }) => ratios[img]).filter(Boolean);
+};
+
 const Banners = ({ items }: { items: Banner[] }) => {
   const c = useColors();
-  const { width, wide } = useLayout();
+  const { width, height: screenHeight, wide } = useLayout();
   const bannerWidth = Math.min(width, MAX_WIDTH) - (wide ? 48 : 32);
-  const height = Math.round(bannerWidth / (wide ? 3 : 1.9));
+  const ratios = useImageRatios(items);
+  // Tall enough for the tallest picture, so the page does not jump when the offer changes,
+  // but never so tall that it takes the whole screen.
+  const narrowest = ratios.length ? Math.min(...ratios) : wide ? 3 : 1.9;
+  const height = Math.round(Math.min(bannerWidth / narrowest, screenHeight * 0.55));
   const [index, setIndex] = useState(0);
   const scroller = useRef<ScrollView>(null);
   const current = Math.min(index, items.length - 1);
@@ -66,7 +81,11 @@ const Banners = ({ items }: { items: Banner[] }) => {
       >
         {items.map((item, i) => (
           <TouchableOpacity key={i} activeOpacity={0.9} onPress={() => openBanner(item)} accessibilityLabel={t('Offer {n}', { n: i + 1 })}>
-            <Image source={{ uri: item.img }} style={{ width: bannerWidth, height }} resizeMode="cover" />
+            <View style={{ width: bannerWidth, height }}>
+              {/* A blurred copy fills what a differently shaped picture leaves empty. */}
+              <Image source={{ uri: item.img }} style={[StyleSheet.absoluteFill, styles.backdrop]} resizeMode="cover" blurRadius={18} />
+              <Image source={{ uri: item.img }} style={{ width: bannerWidth, height }} resizeMode="contain" />
+            </View>
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -114,6 +133,7 @@ export default function Home() {
   const [arrivals, setArrivals] = useState<any[]>([]);
   const [recommended, setRecommended] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
+  const shownBanners = useMemo(() => banners.filter((b) => b.img), [banners]);
   const preferred = useMemo(() => (Array.isArray(user?.preferredCategories) ? user.preferredCategories : []), [user?.preferredCategories]);
 
   const load = useCallback(async () => {
@@ -155,7 +175,7 @@ export default function Home() {
       )}
     >
 
-      <Banners items={banners.filter((b) => b.img)} />
+      <Banners items={shownBanners} />
 
       {categories.length > 0 && (
         <View style={{ marginTop: 22 }}>
@@ -191,6 +211,7 @@ const styles = StyleSheet.create({
   mobileHead: { flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 10 },
   mark: { width: 44, height: 30 },
   banners: { borderRadius: radius.lg, flexGrow: 0 },
+  backdrop: { width: '100%', height: '100%', opacity: 0.55 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 8 },
   dot: { height: 8, borderRadius: 4 },
   sectionHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, minHeight: 34 },
