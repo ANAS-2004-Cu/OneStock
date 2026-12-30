@@ -146,11 +146,11 @@ export default function ProductPage() {
           {product.category ? <Badge label={product.category} color={c.primary} /> : null}
           <View style={styles.priceRow}>
             <Price price={product.price} discount={product.discount} size={26} />
-            {Number(product.discount) > 0 ? <Badge label={`-${product.discount}%`} color={c.accent} /> : null}
+            {Number(product.discount) > 0 ? <Badge label={`-${product.discount}%`} color={c.accentText} /> : null}
           </View>
           <Badge
             icon={stock > 0 ? 'checkmark-circle' : 'close-circle'}
-            color={stock <= 0 ? c.danger : stock <= 5 ? c.accent : c.success}
+            color={stock <= 0 ? c.danger : stock <= 5 ? c.accentText : c.success}
             label={stock <= 0 ? t('Out of stock') : stock <= 5 ? t('Only {n} left', { n: stock }) : t('In stock')}
           />
           {picker('Size', sizes, choice.size, setSize)}

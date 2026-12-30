@@ -7,7 +7,7 @@ import {
 import { isRTL, t } from '@/i18n';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { closeDialog, useAppStore } from '@/store/app';
-import { Pop, PressableScale, spring } from './motion';
+import { Pop, PressableScale, reducedMotion, spring } from './motion';
 import { effectivePriceOf, formatMoney } from '@/utils/shop';
 import { radius, useColors } from '@/theme';
 
@@ -39,7 +39,7 @@ export const Button = ({ title, onPress, icon, variant = 'primary', busy, disabl
   const c = useColors();
   const look = {
     primary: { bg: c.primary, border: c.primary, fg: c.onPrimary },
-    accent: { bg: c.accent, border: c.accent, fg: '#fff' },
+    accent: { bg: c.accentFill, border: c.accentFill, fg: '#fff' },
     outline: { bg: 'transparent', border: c.border, fg: c.text },
     soft: { bg: c.primarySoft, border: c.primarySoft, fg: c.primary },
     danger: { bg: c.dangerSoft, border: c.dangerSoft, fg: c.danger },
@@ -79,7 +79,7 @@ export const IconButton = ({ icon, onPress, label, color, badge, filled, size = 
     >
       <Ionicons name={icon} size={size} color={color ?? c.text} />
       {badge ? (
-        <Pop value={badge} style={[styles.iconBadge, { backgroundColor: c.accent }]}>
+        <Pop value={badge} style={[styles.iconBadge, { backgroundColor: c.accentFill }]}>
           <Text style={styles.iconBadgeText}>{badge > 99 ? '99+' : badge}</Text>
         </Pop>
       ) : null}
@@ -208,7 +208,7 @@ export const Avatar = ({ uri, name, size = 44 }: { uri?: string; name?: string; 
   if (uri) return <Image source={{ uri }} style={[box, { backgroundColor: c.surfaceAlt }]} />;
   return (
     <View style={[box, styles.avatar, { backgroundColor: c.primarySoft }]}>
-      <Text style={{ color: c.primary, fontWeight: '800', fontSize: size * 0.4 }}>{(name || '?').charAt(0).toUpperCase()}</Text>
+      <Text style={{ color: c.primary, fontWeight: '800', fontSize: size * 0.4 }}>{name ? name.charAt(0).toUpperCase() : <Ionicons name="person" size={size * 0.45} />}</Text>
     </View>
   );
 };
@@ -218,6 +218,7 @@ export const Skeleton = ({ style }: { style?: StyleProp<ViewStyle> }) => {
   const c = useColors();
   const [opacity] = useState(() => new Animated.Value(0.45));
   useEffect(() => {
+    if (reducedMotion()) return;
     const native = Platform.OS !== 'web';
     const pulse = Animated.loop(Animated.sequence([
       Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: native }),

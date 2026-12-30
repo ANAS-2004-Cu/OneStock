@@ -42,19 +42,20 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
         <View style={styles.info}>
           <Txt weight="600" lines={2} style={styles.name}>{item.name}</Txt>
           <Price price={item.price} discount={item.discount} size={16} />
-          <Txt size={12} color={stock <= 0 ? c.danger : c.accent} lines={1} style={{ minHeight: 17 }}>
+          <Txt size={12} color={stock <= 0 ? c.danger : c.accentText} lines={1} style={{ minHeight: 17 }}>
             {stock <= 0 ? t('Out of stock') : stock <= 5 ? t('Only {n} left', { n: stock }) : ''}
           </Txt>
         </View>
       </PressableScale>
 
       {Number(item.discount) > 0 ? (
-        <View style={[styles.discount, { backgroundColor: c.accent }]}>
+        <View style={[styles.discount, { backgroundColor: c.accentFill }]}>
           <Text style={styles.discountText}>-{item.discount}%</Text>
         </View>
       ) : null}
       <TouchableOpacity
         style={styles.heart}
+        hitSlop={8}
         onPress={() => toggleFavorite(item.id)}
         accessibilityLabel={t(favorite ? 'Remove from wishlist' : 'Add to wishlist')}
       >
@@ -64,11 +65,11 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
       <View style={styles.action}>
         {quantity > 0 && !choose ? (
           <View style={[styles.stepper, { backgroundColor: c.primarySoft }]}>
-            <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity - 1)} accessibilityLabel={t('Decrease quantity')}>
+            <TouchableOpacity style={styles.step} hitSlop={{ top: 8, bottom: 8 }} onPress={() => setCartQuantity(item, quantity - 1)} accessibilityLabel={t('Decrease quantity')}>
               <Ionicons name={quantity === 1 ? 'trash-outline' : 'remove'} size={18} color={c.primary} />
             </TouchableOpacity>
             <Pop value={quantity}><Txt weight="800" color={c.primary}>{quantity}</Txt></Pop>
-            <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity + 1)} accessibilityLabel={t('Increase quantity')}>
+            <TouchableOpacity style={styles.step} hitSlop={{ top: 8, bottom: 8 }} onPress={() => setCartQuantity(item, quantity + 1)} accessibilityLabel={t('Increase quantity')}>
               <Ionicons name="add" size={18} color={c.primary} />
             </TouchableOpacity>
           </View>

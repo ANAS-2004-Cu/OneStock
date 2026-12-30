@@ -1,11 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Animated, Platform, Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
+import { AccessibilityInfo, Animated, Platform, Pressable, PressableProps, StyleProp, ViewStyle } from 'react-native';
 
 /** The native driver does not exist on the web. */
 export const nativeDriver = Platform.OS !== 'web';
 
-export const spring = (value: Animated.Value, toValue: number, bounciness = 8) =>
-  Animated.spring(value, { toValue, speed: 18, bounciness, useNativeDriver: nativeDriver });
+// The phone's "reduce motion" setting: things then change without moving.
+let reduced = false;
+AccessibilityInfo.isReduceMotionEnabled().then((value) => { reduced = value; }).catch(() => {});
+AccessibilityInfo.addEventListener('reduceMotionChanged', (value) => { reduced = value; });
+export const reducedMotion = () => reduced;
+
+export const spring = (value: Animated.Value, toValue: number, bounciness = 8) => (reduced
+  ? Animated.timing(value, { toValue, duration: 0, useNativeDriver: nativeDriver })
+  : Animated.spring(value, { toValue, speed: 18, bounciness, useNativeDriver: nativeDriver }));
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 

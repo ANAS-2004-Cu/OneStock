@@ -44,7 +44,7 @@ export default function Profile() {
         <Avatar uri={user?.image} name={user?.username} size={64} />
         <View style={{ flex: 1 }}>
           <Txt size={18} weight="800" lines={1}>{user?.username ?? t('Guest')}</Txt>
-          <Txt muted lines={1}>{user?.email ?? t('Sign in to see your orders and wishlist')}</Txt>
+          <Txt muted lines={user?.email ? 1 : 2}>{user?.email ?? t('Sign in to see your orders and wishlist')}</Txt>
           {user?.phone ? <Txt muted>{user.phone}</Txt> : null}
         </View>
         <Button small variant="soft" title={t(user ? 'Edit' : 'Sign in')} onPress={() => router.push(user ? '/EditProfile' : '/Login')} />

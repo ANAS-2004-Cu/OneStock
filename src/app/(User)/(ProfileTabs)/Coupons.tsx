@@ -34,7 +34,7 @@ export default function Coupons() {
         <Empty icon="pricetag-outline" title={t('No coupons right now')} text={t('Offers made for you will show up here.')} action={signedIn ? undefined : t('Sign in')} onAction={() => router.push('/Login')} />
       ) : coupons.map((coupon) => (
         <Card key={coupon.code} style={styles.card}>
-          <Txt size={20} weight="800" color={c.accent}>{t(coupon.title)}</Txt>
+          <Txt size={20} weight="800" color={c.accentText}>{t(coupon.title)}</Txt>
           {coupon.description ? <Txt>{coupon.description}</Txt> : null}
           {coupon.conditions.map((condition) => <Txt key={condition} muted size={13}>• {t(condition)}</Txt>)}
           <View style={[styles.row, { borderTopColor: c.border }]}>

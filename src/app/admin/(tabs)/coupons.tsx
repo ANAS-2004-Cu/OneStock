@@ -120,7 +120,7 @@ export default function AdminCoupons() {
             {coupon.isPublic ? <Badge label="Listed" color={c.primary} /> : null}
             <Switch value={coupon.active} onValueChange={(active) => { run(() => setCouponActive(coupon.code, active), active ? 'Enabled' : 'Disabled'); }} trackColor={{ true: c.primary, false: c.border }} accessibilityLabel={`${coupon.code} active`} />
           </View>
-          <Txt weight="700" color={c.accent}>{couponTitle(coupon)}</Txt>
+          <Txt weight="700" color={c.accentText}>{couponTitle(coupon)}</Txt>
           <Txt muted size={13}>{couponConditions(coupon).join(' · ') || 'No conditions'}</Txt>
           <View style={styles.line}>
             <Txt muted size={13} style={{ flex: 1 }}>Used {coupon.usedCount}{coupon.usageLimit ? ` of ${coupon.usageLimit}` : ''}</Txt>
