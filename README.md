@@ -14,6 +14,8 @@ Everything runs on free plans.
 - Admin panel: dashboard, products, orders, coupons, users, store content
 - Arabic-aware chat, dark mode, phone and desktop layouts
 
+**Android app:** [download the newest APK](https://github.com/ANAS-2004-Cu/OneStock/releases/latest/download/OneStock.apk)
+
 ## Quick start
 
 ```bash
@@ -33,7 +35,7 @@ On Windows PowerShell use `npm.cmd` / `npx.cmd`.
 | [`scripts/`](scripts/README.md) | One-off maintenance scripts |
 | [`docs/`](docs/) | Guides |
 | `assets/` | Images |
-| `.eas/workflows/` | Automatic website deploy and updates |
+| `.eas/workflows/` | Automatic website deploy, updates and APK releases |
 | `firestore.rules`, `firestore.indexes.json` | Database security and indexes |
 
 ## Documentation
