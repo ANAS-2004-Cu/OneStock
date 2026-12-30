@@ -23,7 +23,7 @@ The server (`server/`, `shared/`) deploys by itself only if Cloudflare Workers B
 ## Android release (only when you run it)
 
 ```bash
-npx eas-cli workflow:run release-android.yml
+npx eas-cli workflow:run .eas/workflows/release-android.yml
 ```
 
 It builds the APK and publishes it in GitHub Releases. The newest one is always at
