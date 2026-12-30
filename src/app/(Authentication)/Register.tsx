@@ -52,7 +52,7 @@ export default function Register() {
 
   return (
     <AuthScreen title={t('Create account')} subtitle={t('It only takes a minute')}>
-      <Input label={t('Username')} icon="person-outline" placeholder={t('Username')} value={username} onChangeText={setUsername} autoCapitalize="none" />
+      <Input label={t('Username')} icon="person-outline" placeholder={t('Username')} value={username} onChangeText={setUsername} autoCapitalize="none" maxLength={20} />
       <Input label={t('Email')} icon="mail-outline" placeholder={t('Email Address')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <PasswordInput label={t('Password')} placeholder={t('Password')} value={password} onChangeText={setPassword} onSubmitEditing={submit} />
       <Txt size={12} muted style={{ marginTop: -6, marginBottom: 14 }}>{t('8+ characters with a capital, a small letter, a number and one of @ _ % # $')}</Txt>

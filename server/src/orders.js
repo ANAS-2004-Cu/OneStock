@@ -119,7 +119,7 @@ export const createOrder = async (env, db, claims, body) => {
     if (pending.length >= MAX_PENDING_ORDERS) throw new HttpError(429, 'You have too many pending orders. Contact support.');
 
     const { address, ordered, writes, subtotal, shippingFee, discount, couponCode, total } = await quote(env, db, claims, body, items, settings, tx);
-    if (Math.abs(total - Number(body.expectedTotal)) > 0.01) throw new HttpError(409, 'Prices have changed, please review your cart');
+    if (!(Math.abs(total - Number(body.expectedTotal)) <= 0.01)) throw new HttpError(409, 'Prices have changed, please review your cart');
 
     const orderId = db.newId();
     writes.push(db.create(`Orders/${orderId}`, {

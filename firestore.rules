@@ -20,10 +20,11 @@ service cloud.firestore {
       allow list: if isAdmin();
       // Nobody can make themselves an admin or unblock themselves.
       allow create: if owns(userId)
+        && request.resource.data.get('email', null) == request.auth.token.get('email', null)
         && request.resource.data.get('isAdmin', false) == false
         && request.resource.data.get('isBlocked', false) == false;
       allow update: if isAdmin()
-        || (owns(userId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isBlocked']));
+        || (owns(userId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['isAdmin', 'isBlocked', 'email']));
       allow delete: if isAdmin();
     }
 
@@ -62,11 +63,23 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    function validReview(review) {
+      return review.rating is int && review.rating >= 1 && review.rating <= 5
+        && review.comment is string && review.comment.size() > 0 && review.comment.size() <= 1000;
+    }
+
     match /reviews/{reviewId} {
       allow read: if true;
-      allow create: if signedIn() && !blocked() && request.resource.data.userId == request.auth.uid;
+      // The id allows one review per customer for each product.
+      allow create: if signedIn() && !blocked() && request.resource.data.userId == request.auth.uid
+        && reviewId == request.resource.data.productId + '__' + request.auth.uid
+        && request.resource.data.keys().hasOnly(['productId', 'userId', 'username', 'userImage', 'rating', 'comment', 'createdAt', 'lastUpdatedAt'])
+        && request.resource.data.username is string && request.resource.data.username.size() <= 60
+        && request.resource.data.userImage is string && request.resource.data.userImage.size() <= 1000
+        && validReview(request.resource.data);
       allow update: if owns(resource.data.userId) && !blocked()
-        && changedOnly(['rating', 'comment', 'lastUpdatedAt']);
+        && changedOnly(['rating', 'comment', 'lastUpdatedAt'])
+        && validReview(request.resource.data);
       allow delete: if owns(resource.data.userId) || isAdmin();
     }
   }

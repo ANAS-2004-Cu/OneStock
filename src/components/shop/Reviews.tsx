@@ -132,7 +132,7 @@ const Reviews = ({ productId }: { productId: string }) => {
         <View style={{ alignItems: 'center', marginVertical: 12 }}>
           <Stars value={rating} size={36} onSelect={setRating} />
         </View>
-        <Input label={t('Comment')} value={comment} onChangeText={setComment} multiline />
+        <Input label={t('Comment')} value={comment} onChangeText={setComment} multiline maxLength={1000} />
       </Sheet>
     </View>
   );

@@ -1,4 +1,4 @@
-import { addDoc, collection, deleteDoc, doc, documentId, DocumentData, DocumentSnapshot, getDoc, getDocs, limit, orderBy, query, startAfter, updateDoc, where } from 'firebase/firestore';
+import { collection, deleteDoc, doc, documentId, DocumentData, DocumentSnapshot, getDoc, getDocs, limit, orderBy, query, setDoc, startAfter, updateDoc, where } from 'firebase/firestore';
 import { db } from './config';
 
 /**
@@ -198,7 +198,9 @@ export const addProductReview = async (
       lastUpdatedAt: null,
     };
 
-    const docRef = await addDoc(collection(db, "reviews"), record);
+    // One document per customer and product (firestore.rules).
+    const docRef = doc(db, "reviews", `${productId}__${userId}`);
+    await setDoc(docRef, record);
 
     return {
       success: true,
