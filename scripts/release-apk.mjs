@@ -23,13 +23,20 @@ const call = async (url, options) => {
   return response.json();
 };
 
+// A run started from a computer may be built from a commit that was never pushed.
+// GitHub refuses a release on a commit it does not have, so it then goes on the default branch.
+const pushed = COMMIT && (await fetch(`${api}/repos/${REPOSITORY}/commits/${COMMIT}`, {
+  headers: { Authorization: `Bearer ${GITHUB_TOKEN}`, Accept: 'application/vnd.github+json' },
+})).ok;
+if (!pushed) console.warn(`Commit ${COMMIT || '(unknown)'} is not on GitHub; releasing on the default branch.`);
+
 const tag = `v${VERSION || '1.0.0'}-${BUILD_ID.slice(0, 8)}`;
 const release = await call(`${api}/repos/${REPOSITORY}/releases`, {
   method: 'POST',
   headers: { 'Content-Type': 'application/json' },
   body: JSON.stringify({
     tag_name: tag,
-    target_commitish: COMMIT || undefined,
+    target_commitish: pushed ? COMMIT : undefined,
     name: `OneStock ${tag}`,
     body: 'Android app. Download OneStock.apk and open it on the phone.',
     // Published only after the file is attached, so "latest" never points at an empty release.
