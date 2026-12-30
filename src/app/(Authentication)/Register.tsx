@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import React, { useState } from 'react';
 import { checkUsernameExists, getUserData } from '@/services/firebase/users';
 import { signUp } from '@/services/firebase/auth';
+import { t } from '@/i18n';
 import { showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { Button, Input, Txt } from '@/components/ui';
@@ -50,12 +51,12 @@ export default function Register() {
   };
 
   return (
-    <AuthScreen title="Create account" subtitle="It only takes a minute">
-      <Input label="Username" icon="person-outline" placeholder="Username" value={username} onChangeText={setUsername} autoCapitalize="none" />
-      <Input label="Email" icon="mail-outline" placeholder="Email Address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
-      <PasswordInput label="Password" placeholder="Password" value={password} onChangeText={setPassword} onSubmitEditing={submit} />
-      <Txt size={12} muted style={{ marginTop: -6, marginBottom: 14 }}>8+ characters with a capital, a small letter, a number and one of @ _ % # $</Txt>
-      <Button title="Register" busy={loading} onPress={submit} />
+    <AuthScreen title={t('Create account')} subtitle={t('It only takes a minute')}>
+      <Input label={t('Username')} icon="person-outline" placeholder={t('Username')} value={username} onChangeText={setUsername} autoCapitalize="none" />
+      <Input label={t('Email')} icon="mail-outline" placeholder={t('Email Address')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
+      <PasswordInput label={t('Password')} placeholder={t('Password')} value={password} onChangeText={setPassword} onSubmitEditing={submit} />
+      <Txt size={12} muted style={{ marginTop: -6, marginBottom: 14 }}>{t('8+ characters with a capital, a small letter, a number and one of @ _ % # $')}</Txt>
+      <Button title={t('Register')} busy={loading} onPress={submit} />
     </AuthScreen>
   );
 }

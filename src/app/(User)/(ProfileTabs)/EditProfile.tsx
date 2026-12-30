@@ -7,6 +7,7 @@ import { showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { uploadImage } from '@/services/images';
 import { Avatar, Button, Card, Input, Txt } from '@/components/ui';
+import { t } from '@/i18n';
 import Screen, { goBack } from '@/components/layout/Screen';
 
 export default function EditProfile() {
@@ -20,8 +21,8 @@ export default function EditProfile() {
 
   if (!user) {
     return (
-      <Screen title="Edit profile" back width={520}>
-        <Button title="Sign in" onPress={() => router.replace('/Login')} />
+      <Screen title={t('Edit profile')} back width={520}>
+        <Button title={t('Sign in')} onPress={() => router.replace('/Login')} />
       </Screen>
     );
   }
@@ -36,9 +37,9 @@ export default function EditProfile() {
   const save = async () => {
     const next: Record<string, string> = {};
     const name = username.trim();
-    if (name && (name.length < 3 || name.length > 20)) next.username = 'Use 3 to 20 characters';
-    if (phone.trim() && !/^\d{11}$/.test(phone.trim())) next.phone = 'Enter an 11-digit phone number';
-    if (fullname.trim() && fullname.trim().length < 2) next.fullname = 'Enter at least 2 characters';
+    if (name && (name.length < 3 || name.length > 20)) next.username = t('Use 3 to 20 characters');
+    if (phone.trim() && !/^\d{11}$/.test(phone.trim())) next.phone = t('Enter an 11-digit phone number');
+    if (fullname.trim() && fullname.trim().length < 2) next.fullname = t('Enter at least 2 characters');
     setErrors(next);
     if (Object.keys(next).length) return;
 
@@ -46,7 +47,7 @@ export default function EditProfile() {
     setSaving(true);
     try {
       const renamed = Boolean(name) && name !== user.username;
-      if (renamed && (await checkUsernameExists(name))) return setErrors({ username: 'Username is already taken' });
+      if (renamed && (await checkUsernameExists(name))) return setErrors({ username: t('Username is already taken') });
       const updates: Record<string, any> = {};
       if (image && image !== user.image) updates.image = await uploadImage(image);
       if (renamed) updates.username = name;
@@ -68,20 +69,20 @@ export default function EditProfile() {
   };
 
   return (
-    <Screen title="Edit profile" back width={520}>
+    <Screen title={t('Edit profile')} back width={520}>
       <Card>
         <View style={styles.photo}>
           <Avatar uri={image} name={username} size={104} />
           <View style={styles.buttons}>
-            <Button small variant="soft" icon="image-outline" title="Choose photo" onPress={() => pick(false)} />
-            {Platform.OS !== 'web' && <Button small variant="soft" icon="camera-outline" title="Camera" onPress={() => pick(true)} />}
+            <Button small variant="soft" icon="image-outline" title={t('Choose photo')} onPress={() => pick(false)} />
+            {Platform.OS !== 'web' && <Button small variant="soft" icon="camera-outline" title={t('Camera')} onPress={() => pick(true)} />}
           </View>
           <Txt muted size={13}>{user.email}</Txt>
         </View>
-        <Input label="Username" icon="at-outline" value={username} onChangeText={setUsername} autoCapitalize="none" error={errors.username} />
-        <Input label="Full name" icon="person-outline" value={fullname} onChangeText={setFullname} error={errors.fullname} />
-        <Input label="Phone" icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" error={errors.phone} />
-        <Button title="Save changes" busy={saving} onPress={save} />
+        <Input label={t('Username')} icon="at-outline" value={username} onChangeText={setUsername} autoCapitalize="none" error={errors.username} />
+        <Input label={t('Full name')} icon="person-outline" value={fullname} onChangeText={setFullname} error={errors.fullname} />
+        <Input label={t('Phone')} icon="call-outline" value={phone} onChangeText={setPhone} keyboardType="phone-pad" error={errors.phone} />
+        <Button title={t('Save changes')} busy={saving} onPress={save} />
       </Card>
     </Screen>
   );

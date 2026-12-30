@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
+import { lineKey } from '@shared/pricing';
 import { getProductsByIds } from '@/services/firebase/products';
-import { useUserStore } from '@/store/user';
 import { effectivePriceOf } from '@/utils/shop';
-import { cartEntriesOf } from '@/features/shop/cart';
+import { cartEntriesOf, useCart } from '@/features/shop/cart';
 
 /** The cart joined with the current product documents. */
 export const useCartProducts = () => {
-  const cart = useUserStore((state) => state.user?.Cart);
+  const cart = useCart();
   const entries = useMemo(() => cartEntriesOf(cart), [cart]);
-  const key = entries.map((e) => e.productId).sort().join(',');
+  const key = [...new Set(entries.map((e) => e.productId))].sort().join(',');
   const [products, setProducts] = useState<any[]>([]);
   const [loadedKey, setLoadedKey] = useState('');
 
@@ -32,7 +32,7 @@ export const useCartProducts = () => {
     // Entries appear once their product has loaded at least once.
     return entries
       .filter((entry) => loadedKey === key || byId.has(entry.productId))
-      .map((entry) => ({ ...entry, product: (byId.get(entry.productId) ?? {}) as any }));
+      .map((entry) => ({ ...entry, key: lineKey(entry), product: (byId.get(entry.productId) ?? {}) as any }));
   }, [entries, products, loadedKey, key]);
 
   const subtotal = items.reduce((sum, it) => sum + effectivePriceOf(it.product.price, it.product.discount) * it.quantity, 0);

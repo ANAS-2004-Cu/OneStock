@@ -2,6 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, StyleSheet, TextInputProps, TouchableOpacity, View } from 'react-native';
 import { SUPPORT_PHONE } from '@/config';
+import { t } from '@/i18n';
 import { useColors, useLayout } from '@/theme';
 import { Card, Input, Txt } from '@/components/ui';
 import Screen, { Logo } from '@/components/layout/Screen';
@@ -17,7 +18,7 @@ export const PasswordInput = (props: TextInputProps & { label?: string }) => {
       secureTextEntry={hidden}
       autoCapitalize="none"
       right={(
-        <TouchableOpacity onPress={() => setHidden(!hidden)} accessibilityLabel={hidden ? 'Show password' : 'Hide password'} hitSlop={8}>
+        <TouchableOpacity onPress={() => setHidden(!hidden)} accessibilityLabel={t(hidden ? 'Show password' : 'Hide password')} hitSlop={8}>
           <Ionicons name={hidden ? 'eye-outline' : 'eye-off-outline'} size={20} color={c.muted} />
         </TouchableOpacity>
       )}
@@ -42,7 +43,7 @@ const AuthScreen = ({ title, subtitle, children }: { title: string; subtitle: st
           <Card style={{ padding: 20 }}>{children}</Card>
           <TouchableOpacity onPress={openWhatsApp} style={[styles.whatsapp, { borderColor: c.border, backgroundColor: c.surface }]}>
             <Ionicons name="logo-whatsapp" size={20} color="#25D366" />
-            <Txt weight="700">Contact support on WhatsApp</Txt>
+            <Txt weight="700">{t('Contact support on WhatsApp')}</Txt>
           </TouchableOpacity>
         </View>
       </Screen>

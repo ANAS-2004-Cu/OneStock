@@ -22,14 +22,14 @@ Admins write directly to Firestore; the rules check `isAdmin` on their user docu
 
 | Collection | Holds | Who writes |
 |---|---|---|
-| `Users/{uid}` | profile, `Cart`, `Fav`, `Addresses`, `isAdmin`, `isBlocked` | owner (not the two flags), admin |
+| `Users/{uid}` | profile, `Cart` (product, quantity, size, color), `Fav`, `Addresses`, `isAdmin`, `isBlocked` | owner (not the two flags), admin |
 | `usernames/{name}` | which uid took a username | owner, admin |
-| `products/{id}` | name, price, discount, `effectivePrice`, `stockQuantity`, search fields | admin, server (stock) |
+| `products/{id}` | name, price, discount, `effectivePrice`, `stockQuantity` (shared by all sizes and colors), `image`, `images`, `sizes`, `colors`, search fields | admin, server (stock) |
 | `Orders/{id}` | items, address copy, totals, `discount`, `couponCode`, `status`, `paymentStatus` | server creates, admin updates |
 | `coupons/{CODE}` | rules and `usedCount` | admin, server |
 | `couponUses/{CODE}__{uid}` | how often a customer used a code | server, admin |
 | `reviews/{id}` | rating and comment | author |
-| `Manage/*` | two documents: home content (banners, featured) and settings (categories, cities, fees, payment accounts) | admin |
+| `Manage/*` | two documents: home content (banners, featured) and settings (categories, cities, fees, `FreeShippingOver`, payment accounts) | admin |
 
 Order status: `pending → confirmed → shipped → delivered`, or `cancelled` (returns stock and the coupon use).
 

@@ -2,8 +2,9 @@ import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { getProductsByIds } from '@/services/firebase/products';
 import { useUserStore } from '@/store/user';
-import { ProductGrid } from '@/components/shop/ProductCard';
-import { Empty, Loader, Txt } from '@/components/ui';
+import { ProductGrid, ProductGridSkeleton } from '@/components/shop/ProductCard';
+import { Empty, Txt } from '@/components/ui';
+import { t } from '@/i18n';
 import Screen from '@/components/layout/Screen';
 
 export default function Wishlist() {
@@ -27,12 +28,12 @@ export default function Wishlist() {
   const shown = (products ?? []).filter((p) => ids.has(String(p.id)));
 
   return (
-    <Screen title="Wishlist" back>
-      {products === null ? <Loader /> : shown.length === 0 ? (
-        <Empty icon="heart-outline" title="Your wishlist is empty" text="Tap the heart on a product to keep it here." action="Explore products" onAction={() => router.replace('/Products')} />
+    <Screen title={t('Wishlist')} back>
+      {products === null ? <ProductGridSkeleton /> : shown.length === 0 ? (
+        <Empty icon="heart-outline" title={t('Your wishlist is empty')} text={t('Tap the heart on a product to keep it here.')} action={t('Browse products')} onAction={() => router.replace('/Products')} />
       ) : (
         <>
-          <Txt muted style={{ marginBottom: 12 }}>{shown.length} saved {shown.length === 1 ? 'product' : 'products'}</Txt>
+          <Txt muted style={{ marginBottom: 12 }}>{t('Products: {n}', { n: shown.length })}</Txt>
           <ProductGrid items={shown} />
         </>
       )}

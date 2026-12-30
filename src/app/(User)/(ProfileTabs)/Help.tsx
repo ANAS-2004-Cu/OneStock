@@ -7,6 +7,7 @@ import { useUserStore } from '@/store/user';
 import { Button, Card, IconName, Txt } from '@/components/ui';
 import { SUPPORT_EMAIL, SUPPORT_PHONE } from '@/config';
 import { openWhatsApp } from '@/components/layout/AuthScreen';
+import { isRTL, t } from '@/i18n';
 import Screen from '@/components/layout/Screen';
 import { useColors } from '@/theme';
 
@@ -27,7 +28,7 @@ export default function Help() {
   ];
 
   return (
-    <Screen title="Help and support" back width={720}>
+    <Screen title={t('Help and support')} back width={720}>
       <Card>
         {topics.map((topic, index) => (
           <TouchableOpacity
@@ -37,24 +38,24 @@ export default function Help() {
           >
             <Ionicons name={topic.icon} size={22} color={c.primary} />
             <View style={{ flex: 1 }}>
-              <Txt weight="700">{topic.title}</Txt>
-              <Txt muted size={13}>{topic.text}</Txt>
+              <Txt weight="700">{t(topic.title)}</Txt>
+              <Txt muted size={13}>{t(topic.text)}</Txt>
             </View>
-            <Ionicons name="chevron-forward" size={18} color={c.muted} />
+            <Ionicons name={isRTL() ? 'chevron-back' : 'chevron-forward'} size={18} color={c.muted} />
           </TouchableOpacity>
         ))}
       </Card>
 
-      <Txt weight="800" size={17} style={{ marginTop: 22, marginBottom: 10 }}>Contact us</Txt>
+      <Txt weight="800" size={17} style={{ marginTop: 22, marginBottom: 10 }}>{t('Contact us')}</Txt>
       <View style={styles.contacts}>
         {contacts.map((contact) => (
           <TouchableOpacity key={contact.label} onPress={contact.open} style={[styles.contact, { backgroundColor: c.surface, borderColor: c.border }]}>
             <Ionicons name={contact.icon} size={28} color={contact.color} />
-            <Txt weight="700" size={13}>{contact.label}</Txt>
+            <Txt weight="700" size={13}>{t(contact.label)}</Txt>
           </TouchableOpacity>
         ))}
       </View>
-      <Button icon="chatbubble-ellipses-outline" title="Ask the assistant" onPress={() => router.push('/ChatBot')} style={{ marginTop: 16 }} />
+      <Button icon="chatbubble-ellipses-outline" title={t('Ask the assistant')} onPress={() => router.push('/ChatBot')} style={{ marginTop: 16 }} />
     </Screen>
   );
 }

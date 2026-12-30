@@ -7,7 +7,8 @@ import { signOutUser } from '@/services/firebase/auth';
 import { showToast, useAppStore } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { Avatar, Button, Card, IconName, Txt } from '@/components/ui';
-import Screen from '@/components/layout/Screen';
+import { isRTL, t } from '@/i18n';
+import Screen, { LanguageButton } from '@/components/layout/Screen';
 import { useColors } from '@/theme';
 
 export default function Profile() {
@@ -28,7 +29,8 @@ export default function Profile() {
   const rows: { label: string; icon: IconName; href: any; guest?: boolean }[] = [
     ...(user?.isAdmin ? [{ label: 'Admin panel', icon: 'speedometer-outline' as IconName, href: '/admin' }] : []),
     { label: 'My orders', icon: 'receipt-outline', href: '/Orders' },
-    { label: 'Cart', icon: 'cart-outline', href: '/Cart' },
+    { label: 'Cart', icon: 'cart-outline', href: '/Cart', guest: true },
+    { label: 'Categories', icon: 'grid-outline', href: '/Categories', guest: true },
     { label: 'My coupons', icon: 'pricetag-outline', href: '/Coupons' },
     { label: 'Wishlist', icon: 'heart-outline', href: '/Wishlist' },
     { label: 'Addresses', icon: 'location-outline', href: '/Address' },
@@ -37,15 +39,15 @@ export default function Profile() {
   ];
 
   return (
-    <Screen title="Account" width={640}>
+    <Screen title={t('Account')} width={640}>
       <Card style={styles.head}>
         <Avatar uri={user?.image} name={user?.username} size={64} />
         <View style={{ flex: 1 }}>
-          <Txt size={18} weight="800" lines={1}>{user?.username ?? 'Guest'}</Txt>
-          <Txt muted lines={1}>{user?.email ?? 'Sign in to see your orders and wishlist'}</Txt>
+          <Txt size={18} weight="800" lines={1}>{user?.username ?? t('Guest')}</Txt>
+          <Txt muted lines={1}>{user?.email ?? t('Sign in to see your orders and wishlist')}</Txt>
           {user?.phone ? <Txt muted>{user.phone}</Txt> : null}
         </View>
-        <Button small variant="soft" title={user ? 'Edit' : 'Sign in'} onPress={() => router.push(user ? '/EditProfile' : '/Login')} />
+        <Button small variant="soft" title={t(user ? 'Edit' : 'Sign in')} onPress={() => router.push(user ? '/EditProfile' : '/Login')} />
       </Card>
 
       <Card style={styles.menu}>
@@ -58,20 +60,27 @@ export default function Profile() {
             <View style={[styles.icon, { backgroundColor: c.primarySoft }]}>
               <Ionicons name={row.icon} size={19} color={c.primary} />
             </View>
-            <Txt weight="600" size={15} style={{ flex: 1 }}>{row.label}</Txt>
-            <Ionicons name="chevron-forward" size={18} color={c.muted} />
+            <Txt weight="600" size={15} style={{ flex: 1 }}>{t(row.label)}</Txt>
+            <Ionicons name={isRTL() ? 'chevron-back' : 'chevron-forward'} size={18} color={c.muted} />
           </TouchableOpacity>
         ))}
         <View style={[styles.row, { borderTopWidth: 1, borderTopColor: c.border }]}>
           <View style={[styles.icon, { backgroundColor: c.primarySoft }]}>
             <Ionicons name="moon-outline" size={19} color={c.primary} />
           </View>
-          <Txt weight="600" size={15} style={{ flex: 1 }}>Dark mode</Txt>
+          <Txt weight="600" size={15} style={{ flex: 1 }}>{t('Dark mode')}</Txt>
           <Switch value={darkMode} onValueChange={setDarkMode} trackColor={{ true: c.primary, false: c.border }} />
+        </View>
+        <View style={[styles.row, { borderTopWidth: 1, borderTopColor: c.border }]}>
+          <View style={[styles.icon, { backgroundColor: c.primarySoft }]}>
+            <Ionicons name="language-outline" size={19} color={c.primary} />
+          </View>
+          <Txt weight="600" size={15} style={{ flex: 1 }}>{t('Language')}</Txt>
+          <LanguageButton />
         </View>
       </Card>
 
-      {user ? <Button variant="danger" icon="log-out-outline" title="Sign out" onPress={signOut} style={{ marginTop: 16 }} /> : null}
+      {user ? <Button variant="danger" icon="log-out-outline" title={t('Sign out')} onPress={signOut} style={{ marginTop: 16 }} /> : null}
     </Screen>
   );
 }

@@ -63,6 +63,21 @@ function PaymentAccounts({ saved, onSave }: { saved?: { instapay?: string; walle
   );
 }
 
+function FreeShipping({ saved, onSave }: { saved: number; onSave: (value: number) => void }) {
+  const [value, setValue] = useState(saved ? String(saved) : '');
+  const submit = () => {
+    const limit = Number(value || 0);
+    if (!(limit >= 0)) return showToast('Enter an amount', 'error');
+    onSave(limit);
+  };
+  return (
+    <Card style={styles.card}>
+      <Input label="Free shipping for orders of at least (EGP)" placeholder="0 = off" value={value} onChangeText={setValue} keyboardType="numeric" />
+      <Button title="Save" icon="checkmark" onPress={submit} />
+    </Card>
+  );
+}
+
 export default function AdminStore() {
   const c = useColors();
   const [section, setSection] = useState<Section>('Banners');
@@ -247,6 +262,7 @@ export default function AdminStore() {
 
       {section === 'Shipping' && (
         <>
+          <FreeShipping saved={Number(config.settings.FreeShippingOver) || 0} onSave={(FreeShippingOver) => save(config.settingsId, { FreeShippingOver })} />
           {regions.map((name) => (
             <Card key={name} style={[styles.line, styles.card]}>
               <TouchableOpacity style={{ flex: 1 }} onPress={() => setRegion({ name, fee: String(fees[name] ?? 0) })}>

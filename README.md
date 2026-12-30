@@ -7,12 +7,13 @@ Everything runs on free plans.
 
 ## Features
 
-- Catalogue with search, filters, reviews and wishlist; cart and checkout
+- Catalogue with search, filters, reviews and wishlist; photo gallery, sizes and colors, sharing on WhatsApp
+- Cart for visitors and customers, checkout, optional free shipping over an amount
 - Cash on delivery, or InstaPay / mobile wallet transfer confirmed by an admin
 - Coupons: percent, fixed or free shipping, with audiences, dates, limits and categories
 - Support chat that knows the catalogue, delivery fees and the customer's orders
 - Admin panel: dashboard, products, orders, coupons, users, store content
-- Arabic-aware chat, dark mode, phone and desktop layouts
+- Arabic (right to left) and English, dark mode, phone and desktop layouts
 
 ## Live
 

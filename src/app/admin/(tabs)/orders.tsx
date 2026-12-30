@@ -107,7 +107,7 @@ export default function AdminOrders() {
                   <View style={styles.thumb}>
                     {product.image ? <Image source={{ uri: product.image }} style={styles.image} resizeMode="contain" /> : <Ionicons name="image-outline" size={18} color="#B4BECB" />}
                   </View>
-                  <Txt lines={2} size={13} style={{ flex: 1 }}>{product.quantity} × {product.name || 'Deleted product'}</Txt>
+                  <Txt lines={2} size={13} style={{ flex: 1 }}>{product.quantity} × {product.name || 'Deleted product'}{[product.size, product.color].filter(Boolean).map((v: string) => ` · ${v}`).join('')}</Txt>
                   <Txt size={13} weight="700">{formatMoney(product.totalItemPrice)}</Txt>
                 </View>
               ))}

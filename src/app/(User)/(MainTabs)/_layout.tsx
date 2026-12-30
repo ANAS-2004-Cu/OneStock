@@ -2,7 +2,9 @@ import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 import React from 'react';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { t } from '@/i18n';
 import { useColors, useLayout } from '@/theme';
+import { useAppStore } from '@/store/app';
 
 const tabs = [
   { name: 'Home', title: 'Home', icon: 'home' },
@@ -15,6 +17,7 @@ export default function TabLayout() {
   const c = useColors();
   const { wide } = useLayout();
   const insets = useSafeAreaInsets();
+  useAppStore((state) => state.lang);
 
   return (
     <Tabs
@@ -35,7 +38,7 @@ export default function TabLayout() {
           key={tab.name}
           name={tab.name}
           options={{
-            title: tab.title,
+            title: t(tab.title),
             tabBarIcon: ({ color, focused }) => <Ionicons name={focused ? tab.icon : `${tab.icon}-outline`} size={23} color={color} />,
           }}
         />

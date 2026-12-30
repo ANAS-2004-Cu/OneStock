@@ -36,6 +36,8 @@ interface UserStore {
   user: User | null;
   isLoggedIn: boolean;
   isBootstrapped: boolean;
+  /** The cart of a visitor who has not signed in; moved to the account on sign in. */
+  guestCart: { productId: string; quantity: number; size?: string; color?: string }[];
   login: (userData: UserInput) => void;
   logout: () => void;
   setUser: (userData: UserInput | null) => void;
@@ -65,6 +67,7 @@ export const useUserStore = create<UserStore>()(
       user: null,
       isLoggedIn: false,
       isBootstrapped: false,
+      guestCart: [],
       login: (userData: UserInput) =>
         set({ user: ensureUserAddresses(userData), isLoggedIn: true }),
       logout: () => set({ user: null, isLoggedIn: false }),

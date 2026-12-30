@@ -2,6 +2,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Redirect, router } from 'expo-router';
 import React, { useState } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
+import { t } from '@/i18n';
 import { showToast, useAppStore } from '@/store/app';
 import { useCheckoutStore } from '@/store/checkout';
 import { uploadImage } from '@/services/images';
@@ -53,24 +54,24 @@ export default function Transfer() {
   };
 
   return (
-    <Screen title="Pay by transfer" back width={520}>
+    <Screen title={t('Pay by transfer')} back width={520}>
       <Card style={styles.card}>
-        <Txt muted>Transfer exactly</Txt>
+        <Txt muted>{t('Transfer exactly')}</Txt>
         <Txt size={28} weight="800" color={c.primary}>{formatMoney(request?.expectedTotal)}</Txt>
         {accounts.map((account) => (
           <View key={account.label} style={[styles.account, { borderColor: c.border }]}>
-            <Txt muted size={12}>{account.label}</Txt>
+            <Txt muted size={12}>{t(account.label)}</Txt>
             <Txt size={18} weight="800" style={{ userSelect: 'text' }}>{account.value}</Txt>
           </View>
         ))}
       </Card>
       <Card style={styles.card}>
         {receipt ? <Image source={{ uri: receipt }} style={styles.receipt} resizeMode="contain" /> : null}
-        <Button variant="soft" icon="image-outline" title={receipt ? 'Change screenshot' : 'Attach screenshot'} onPress={pick} style={{ marginBottom: 14 }} />
-        <Input label="Transferred from (number or name)" value={sender} onChangeText={setSender} maxLength={80} containerStyle={{ marginBottom: 0 }} />
+        <Button variant="soft" icon="image-outline" title={t(receipt ? 'Change screenshot' : 'Attach screenshot')} onPress={pick} style={{ marginBottom: 14 }} />
+        <Input label={t('Transferred from (number or name)')} value={sender} onChangeText={setSender} maxLength={80} containerStyle={{ marginBottom: 0 }} />
       </Card>
-      <Button title="Send order" icon="checkmark" busy={sending} onPress={submit} />
-      <Txt muted size={12} center style={{ marginTop: 10 }}>The order is confirmed after we check the transfer.</Txt>
+      <Button title={t('Send order')} icon="checkmark" busy={sending} onPress={submit} />
+      <Txt muted size={12} center style={{ marginTop: 10 }}>{t('The order is confirmed after we check the transfer.')}</Txt>
     </Screen>
   );
 }

@@ -8,6 +8,7 @@ import { useUserStore } from '@/store/user';
 import { formatMoney } from '@/utils/shop';
 import { Chip, IconButton, Txt } from '@/components/ui';
 import { openWhatsApp } from '@/components/layout/AuthScreen';
+import { isRTL, t } from '@/i18n';
 import Screen from '@/components/layout/Screen';
 import { radius, useColors } from '@/theme';
 
@@ -47,7 +48,7 @@ export default function ChatBot() {
       });
       show([...history, { role: 'assistant', content: answer.reply, products: answer.products }]);
     } catch (error: any) {
-      show([...history, { role: 'assistant', content: error?.message || 'Could not reach the assistant. Please try again.' }]);
+      show([...history, { role: 'assistant', content: t(error?.message || 'Could not reach the assistant. Please try again.') }]);
     } finally {
       setLoading(false);
     }
@@ -56,10 +57,10 @@ export default function ChatBot() {
   return (
     <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
       <Screen
-        title="Support"
+        title={t('Support')}
         scroll={false}
         width={760}
-        right={<IconButton filled icon="logo-whatsapp" color="#25D366" label="WhatsApp support" onPress={openWhatsApp} />}
+        right={<IconButton filled icon="logo-whatsapp" color="#25D366" label={t('WhatsApp support')} onPress={openWhatsApp} />}
       >
         <ScrollView
           ref={scroller}
@@ -73,9 +74,9 @@ export default function ChatBot() {
               <View style={[styles.bot, { backgroundColor: c.primarySoft }]}>
                 <Ionicons name="chatbubbles-outline" size={34} color={c.primary} />
               </View>
-              <Txt size={18} weight="800" center>How can we help?</Txt>
+              <Txt size={18} weight="800" center>{t('How can we help?')}</Txt>
               <View style={styles.suggestions}>
-                {SUGGESTIONS.map((s) => <Chip key={s} label={s} onPress={() => send(s)} />)}
+                {SUGGESTIONS.map((s) => <Chip key={s} label={t(s)} onPress={() => send(t(s))} />)}
               </View>
             </View>
           )}
@@ -99,12 +100,12 @@ export default function ChatBot() {
             value={input}
             onChangeText={setInput}
             onSubmitEditing={() => send()}
-            placeholder="Type your message"
+            placeholder={t('Type your message')}
             placeholderTextColor={c.muted}
-            accessibilityLabel="Message"
-            style={[styles.input, { color: c.text }]}
+            accessibilityLabel={t('Message')}
+            style={[styles.input, { color: c.text, textAlign: isRTL() ? 'right' : 'left' }]}
           />
-          <IconButton icon="send" label="Send" color={input.trim() ? c.primary : c.muted} onPress={() => send()} />
+          <IconButton icon="send" label={t('Send')} color={input.trim() ? c.primary : c.muted} onPress={() => send()} />
         </View>
       </Screen>
     </KeyboardAvoidingView>
@@ -118,6 +119,6 @@ const styles = StyleSheet.create({
   suggestions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 8 },
   products: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 8 },
   bubble: { maxWidth: '85%', borderRadius: radius.lg, paddingVertical: 10, paddingHorizontal: 14 },
-  inputBar: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.pill, paddingLeft: 16, paddingRight: 4, marginVertical: 10 },
+  inputBar: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderRadius: radius.pill, paddingStart: 16, paddingEnd: 4, marginVertical: 10 },
   input: { flex: 1, minWidth: 0, height: 46, fontSize: 15 },
 });

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { resetPassword } from '@/services/firebase/auth';
+import { t } from '@/i18n';
 import { showToast } from '@/store/app';
 import { Button, Input } from '@/components/ui';
 import AuthScreen from '@/components/layout/AuthScreen';
@@ -20,9 +21,9 @@ export default function ForgetPass() {
   };
 
   return (
-    <AuthScreen title="Forgot password" subtitle="We will email you a link to choose a new one">
-      <Input label="Email" icon="mail-outline" placeholder="Email Address" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" onSubmitEditing={submit} />
-      <Button title="Send reset link" busy={loading} onPress={submit} />
+    <AuthScreen title={t('Forgot password')} subtitle={t('We will email you a link to choose a new one')}>
+      <Input label={t('Email')} icon="mail-outline" placeholder={t('Email Address')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" onSubmitEditing={submit} />
+      <Button title={t('Send reset link')} busy={loading} onPress={submit} />
     </AuthScreen>
   );
 }

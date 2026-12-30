@@ -7,6 +7,7 @@ import { useUserStore } from '@/store/user';
 import { useColors } from '@/theme';
 import { Avatar, Button, Card, IconButton, Input, Loader, Sheet, Txt } from '@/components/ui';
 
+import { dateLocale, t } from '@/i18n';
 const PAGE_SIZE = 10;
 
 const Stars = ({ value, size = 16, onSelect }: { value: number; size?: number; onSelect?: (value: number) => void }) => (
@@ -90,19 +91,19 @@ const Reviews = ({ productId }: { productId: string }) => {
     <View style={{ marginTop: 28 }}>
       <View style={styles.head}>
         <View>
-          <Txt size={19} weight="800">Reviews</Txt>
+          <Txt size={19} weight="800">{t('Reviews')}</Txt>
           {reviews.length > 0 && (
             <View style={styles.summary}>
               <Stars value={Math.round(average)} />
-              <Txt muted size={13}>{average.toFixed(1)} from {reviews.length}{hasMore ? '+' : ''}</Txt>
+              <Txt muted size={13}>{t('{avg} from {n}', { avg: average.toFixed(1), n: `${reviews.length}${hasMore ? '+' : ''}` })}</Txt>
             </View>
           )}
         </View>
-        <Button small variant="soft" icon="create-outline" title={mine ? 'Edit my review' : 'Write a review'} onPress={openForm} />
+        <Button small variant="soft" icon="create-outline" title={t(mine ? 'Edit my review' : 'Write a review')} onPress={openForm} />
       </View>
 
       {loading ? <Loader /> : null}
-      {!loading && !reviews.length ? <Txt muted>No reviews yet. Be the first.</Txt> : null}
+      {!loading && !reviews.length ? <Txt muted>{t('No reviews yet. Be the first.')}</Txt> : null}
 
       {reviews.map((review) => (
         <Card key={review.id} style={styles.review}>
@@ -110,21 +111,21 @@ const Reviews = ({ productId }: { productId: string }) => {
           <View style={{ flex: 1, gap: 4 }}>
             <View style={styles.row}>
               <Txt weight="700">{review.username}</Txt>
-              <Txt size={12} muted>{review.createdAt ? new Date(review.createdAt).toLocaleDateString() : ''}</Txt>
+              <Txt size={12} muted>{review.createdAt ? new Date(review.createdAt).toLocaleDateString(dateLocale()) : ''}</Txt>
             </View>
             <Stars value={review.rating} size={14} />
             <Txt>{review.comment}</Txt>
           </View>
-          {review.userId === userId && <IconButton icon="trash-outline" color={c.danger} label="Delete my review" onPress={() => remove(review.id)} />}
+          {review.userId === userId && <IconButton icon="trash-outline" color={c.danger} label={t('Delete my review')} onPress={() => remove(review.id)} />}
         </Card>
       ))}
-      {hasMore && <Button variant="ghost" title="More reviews" onPress={() => load(cursor)} />}
+      {hasMore && <Button variant="ghost" title={t('More reviews')} onPress={() => load(cursor)} />}
 
-      <Sheet visible={open} onClose={() => setOpen(false)} title={mine ? 'Edit your review' : 'Write a review'} footer={<Button title="Save review" busy={saving} onPress={save} />}>
+      <Sheet visible={open} onClose={() => setOpen(false)} title={t(mine ? 'Edit your review' : 'Write a review')} footer={<Button title={t('Save review')} busy={saving} onPress={save} />}>
         <View style={{ alignItems: 'center', marginVertical: 12 }}>
           <Stars value={rating} size={36} onSelect={setRating} />
         </View>
-        <Input label="Comment" value={comment} onChangeText={setComment} multiline />
+        <Input label={t('Comment')} value={comment} onChangeText={setComment} multiline />
       </Sheet>
     </View>
   );

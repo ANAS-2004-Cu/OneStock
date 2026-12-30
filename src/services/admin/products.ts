@@ -13,6 +13,10 @@ export interface AdminProduct {
   discount: number;
   stockQuantity?: number;
   AvilableQuantityBerOeder?: number;
+  /** Extra photos; `image` is the main one. */
+  images?: string[];
+  sizes?: string[];
+  colors?: string[];
 }
 
 export type ProductInput = Omit<AdminProduct, 'id'>;

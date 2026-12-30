@@ -3,7 +3,7 @@ import { showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 
 export interface OrderRequest {
-  items: { productId: string; quantity: number }[];
+  items: { productId: string; quantity: number; size?: string; color?: string }[];
   addressId: string;
   paymentMethod: 'CASH' | 'TRANSFER';
   /** What the customer saw; the server refuses the order if the real total differs. */

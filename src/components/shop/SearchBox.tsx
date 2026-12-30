@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { StyleProp, StyleSheet, TextInput, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { getProductNameSuggestions } from '@/services/firebase/products';
 import { radius, useColors } from '@/theme';
+import { isRTL, t } from '@/i18n';
 import { Txt } from '@/components/ui';
 
 /** Product search with name suggestions; results open on the Products screen. */
@@ -58,13 +59,13 @@ const SearchBox = ({ style }: { style?: StyleProp<ViewStyle> }) => {
           onBlur={() => setTimeout(() => setFocused(false), 200)}
           onSubmitEditing={() => query.trim() && submit(query)}
           returnKeyType="search"
-          placeholder="Search products"
-          accessibilityLabel="Search products"
+          placeholder={t('Search products')}
+          accessibilityLabel={t('Search products')}
           placeholderTextColor={c.muted}
-          style={[styles.input, { color: c.text }]}
+          style={[styles.input, { color: c.text, textAlign: isRTL() ? 'right' : 'left' }]}
         />
         {query ? (
-          <TouchableOpacity accessibilityLabel="Clear search" onPress={() => (current ? submit('') : setQuery(''))} hitSlop={8}>
+          <TouchableOpacity accessibilityLabel={t('Clear search')} onPress={() => (current ? submit('') : setQuery(''))} hitSlop={8}>
             <Ionicons name="close-circle" size={18} color={c.muted} />
           </TouchableOpacity>
         ) : null}

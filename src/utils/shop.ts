@@ -1,5 +1,6 @@
 /** Formatting and data helpers of the app. Price and stock rules live in shared/pricing.ts. */
 import { effectivePriceOf, maxAllowedFor, stockOf } from '@shared/pricing';
+import { isRTL } from '@/i18n';
 
 export { effectivePriceOf, maxAllowedFor, stockOf };
 
@@ -23,7 +24,8 @@ export const formatMoney = (value: unknown): string => {
   const amount = Number(value) || 0;
   const [whole, fraction] = String(Math.round(amount * 100) / 100).split('.');
   const grouped = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  return `EGP ${fraction ? `${grouped}.${fraction.padEnd(2, '0')}` : grouped}`;
+  const number = fraction ? `${grouped}.${fraction.padEnd(2, '0')}` : grouped;
+  return isRTL() ? `${number} ج.م` : `EGP ${number}`;
 };
 
 /** Fields the product search queries rely on. */

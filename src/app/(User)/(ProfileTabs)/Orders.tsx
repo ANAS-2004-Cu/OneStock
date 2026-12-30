@@ -7,6 +7,7 @@ import { showToast } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { formatMoney, normalizeStatus, ORDER_STATUS_META, toDate } from '@/utils/shop';
 import { Badge, Card, Empty, IconName, Loader, Txt } from '@/components/ui';
+import { dateLocale, t } from '@/i18n';
 import Screen from '@/components/layout/Screen';
 import { radius, useColors } from '@/theme';
 
@@ -28,12 +29,12 @@ export default function Orders() {
   const spent = (orders ?? []).filter((o) => normalizeStatus(o.status) !== 'cancelled').reduce((sum, o) => sum + Number(o.total ?? o.orderTotal ?? 0), 0);
 
   return (
-    <Screen title="My orders" back width={760} onRefresh={load}>
+    <Screen title={t('My orders')} back width={760} onRefresh={load}>
       {orders === null ? <Loader /> : orders.length === 0 ? (
-        <Empty icon="receipt-outline" title="No orders yet" action="Start shopping" onAction={() => router.replace('/Home')} />
+        <Empty icon="receipt-outline" title={t('No orders yet')} action={t('Start shopping')} onAction={() => router.replace('/Home')} />
       ) : (
         <>
-          <Txt muted style={{ marginBottom: 10 }}>{orders.length} {orders.length === 1 ? 'order' : 'orders'} · {formatMoney(spent)} spent</Txt>
+          <Txt muted style={{ marginBottom: 10 }}>{t('{n} orders · {amount} spent', { n: orders.length, amount: formatMoney(spent) })}</Txt>
           {orders.map((order) => {
             const meta = ORDER_STATUS_META[normalizeStatus(order.status)];
             const products: any[] = order.OrderedProducts ?? [];
@@ -42,10 +43,10 @@ export default function Orders() {
                 <Card style={styles.order}>
                   <View style={styles.row}>
                     <View style={{ gap: 2 }}>
-                      <Txt weight="800">{toDate(order.createdAt)?.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' }) ?? 'Date not available'}</Txt>
+                      <Txt weight="800">{toDate(order.createdAt)?.toLocaleDateString(dateLocale(), { year: 'numeric', month: 'short', day: 'numeric' }) ?? t('Date not available')}</Txt>
                       <Txt muted size={12}>#{String(order.id).slice(0, 8)}</Txt>
                     </View>
-                    <Badge label={meta.label} color={meta.color} icon={meta.icon as IconName} />
+                    <Badge label={t(meta.label)} color={meta.color} icon={meta.icon as IconName} />
                   </View>
                   <View style={styles.thumbs}>
                     {products.slice(0, 5).map((product, index) => (
@@ -56,7 +57,7 @@ export default function Orders() {
                     ))}
                   </View>
                   <View style={[styles.row, styles.total, { borderTopColor: c.border }]}>
-                    <Txt muted>{products.length} {products.length === 1 ? 'product' : 'products'}</Txt>
+                    <Txt muted>{t('Products: {n}', { n: products.length })}</Txt>
                     <Txt weight="800" size={16}>{formatMoney(order.total ?? order.orderTotal)}</Txt>
                   </View>
                 </Card>

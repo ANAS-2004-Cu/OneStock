@@ -2,6 +2,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import React, { useState } from 'react';
 import { StyleSheet, TouchableOpacity, View } from 'react-native';
+import { shippingFor } from '@shared/pricing';
+import { t } from '@/i18n';
 import { showToast, useAppStore } from '@/store/app';
 import { useCheckoutStore } from '@/store/checkout';
 import { useUserStore } from '@/store/user';
@@ -9,7 +11,7 @@ import { effectivePriceOf, formatMoney } from '@/utils/shop';
 import { apiPost } from '@/services/server';
 import { placeOrder } from '@/features/shop/placeOrder';
 import { useCartProducts } from '@/hooks/useCartProducts';
-import { Button, Card, Empty, Input, IconName, Loader, Row, Sheet, Txt } from '@/components/ui';
+import { Badge, Button, Card, Empty, Input, IconName, Loader, Row, Sheet, Txt } from '@/components/ui';
 import Screen from '@/components/layout/Screen';
 import { radius, useColors, useLayout } from '@/theme';
 
@@ -27,6 +29,7 @@ export default function Checkout() {
   const user = useUserStore((state) => state.user);
   const fees = useAppStore((state) => state.store.regionFees);
   const payment = useAppStore((state) => state.store.payment);
+  const freeOver = useAppStore((state) => state.store.freeShippingOver);
   // Transfer is offered only once the store has saved an account to transfer to.
   const methods = METHODS.filter((m) => m.key === 'CASH' || payment.instapay || payment.wallet);
   const { items, loading, subtotal } = useCartProducts();
@@ -39,16 +42,16 @@ export default function Checkout() {
   const [applied, setApplied] = useState<{ couponCode: string; discount: number; for: string } | null>(null);
   const [checking, setChecking] = useState(false);
 
-  if (!user) return <Redirect href="/Login" />;
+  if (!user) return <Redirect href={{ pathname: '/Login', params: { next: 'checkout' } }} />;
 
   const addresses: any[] = user.Addresses ?? [];
   const address = addresses.find((a) => a.id === addressId) ?? addresses.find((a) => a.isDefault) ?? addresses[0] ?? null;
-  const shippingFee = Number(address ? fees[address.City] : 0) || 0;
+  const shippingFee = shippingFor(address ? fees[address.City] : 0, subtotal, freeOver);
   // A coupon is valid for exactly the cart it was checked against.
-  const cartKey = [address?.id, method, subtotal, shippingFee, ...items.map((i) => `${i.productId}x${i.quantity}`)].join('|');
+  const cartKey = [address?.id, method, subtotal, shippingFee, ...items.map((i) => `${i.key}x${i.quantity}`)].join('|');
   const coupon = applied?.for === cartKey ? applied : null;
   const total = subtotal + (items.length ? shippingFee : 0) - (coupon?.discount ?? 0);
-  const cartItems = items.map(({ productId, quantity }) => ({ productId, quantity }));
+  const cartItems = items.map(({ productId, quantity, size, color }) => ({ productId, quantity, size, color }));
 
   const applyCode = async () => {
     if (!address) return setPicking(true);
@@ -92,22 +95,22 @@ export default function Checkout() {
 
   const summary = (
     <Card>
-      <Txt weight="800" size={16} style={{ marginBottom: 8 }}>Order summary</Txt>
-      {items.map(({ productId, quantity, product }) => (
-        <Row key={productId} label={`${quantity} × ${String(product.name || 'Product').slice(0, 34)}`} value={formatMoney(effectivePriceOf(product.price, product.discount) * quantity)} />
+      <Txt weight="800" size={16} style={{ marginBottom: 8 }}>{t('Order summary')}</Txt>
+      {items.map(({ key, quantity, size, color, product }) => (
+        <Row key={key} label={`${quantity} × ${String(product.name || t('Product')).slice(0, 34)}${[size, color].filter(Boolean).map((v) => ` · ${v}`).join('')}`} value={formatMoney(effectivePriceOf(product.price, product.discount) * quantity)} />
       ))}
       <View style={[styles.divider, { backgroundColor: c.border }]} />
       <View style={styles.coupon}>
-        <Input placeholder="Coupon code" value={code} onChangeText={setCode} autoCapitalize="characters" containerStyle={{ flex: 1, marginBottom: 0 }} />
-        <Button small variant="soft" title={coupon ? 'Applied' : 'Apply'} busy={checking} disabled={!items.length} onPress={applyCode} />
+        <Input placeholder={t('Coupon code')} value={code} onChangeText={setCode} autoCapitalize="characters" containerStyle={{ flex: 1, marginBottom: 0 }} />
+        <Button small variant="soft" title={t(coupon ? 'Applied' : 'Apply')} busy={checking} disabled={!items.length} onPress={applyCode} />
       </View>
-      <Button small variant="ghost" title="My coupons" onPress={() => router.push('/Coupons')} style={{ alignSelf: 'flex-start' }} />
-      <Row label="Subtotal" value={formatMoney(subtotal)} />
-      <Row label="Shipping" value={address ? formatMoney(shippingFee) : 'Choose an address'} />
-      {coupon ? <Row label={`Coupon ${coupon.couponCode}`} value={`- ${formatMoney(coupon.discount)}`} color={c.success} /> : null}
-      <Row label="Total" value={formatMoney(total)} strong color={c.primary} />
+      <Button small variant="ghost" title={t('My coupons')} onPress={() => router.push('/Coupons')} style={{ alignSelf: 'flex-start' }} />
+      <Row label={t('Subtotal')} value={formatMoney(subtotal)} />
+      <Row label={t('Shipping')} value={!address ? t('Choose an address') : shippingFee ? formatMoney(shippingFee) : t('Free')} />
+      {coupon ? <Row label={t('Coupon {code}', { code: coupon.couponCode })} value={`- ${formatMoney(coupon.discount)}`} color={c.success} /> : null}
+      <Row label={t('Total')} value={formatMoney(total)} strong color={c.primary} />
       <Button
-        title={method === 'CASH' ? 'Place order' : 'Continue to payment'}
+        title={t(method === 'CASH' ? 'Place order' : 'Continue to payment')}
         icon="checkmark"
         busy={placing}
         disabled={!items.length}
@@ -118,16 +121,16 @@ export default function Checkout() {
   );
 
   return (
-    <Screen title="Checkout" back width={1000}>
+    <Screen title={t('Checkout')} back width={1000}>
       {loading && !items.length ? <Loader /> : !items.length && !done ? (
-        <Empty icon="cart-outline" title="Your cart is empty" action="Start shopping" onAction={() => router.replace('/Home')} />
+        <Empty icon="cart-outline" title={t('Your cart is empty')} action={t('Start shopping')} onAction={() => router.replace('/Home')} />
       ) : (
         <View style={[styles.columns, wide && { flexDirection: 'row', alignItems: 'flex-start' }]}>
           <View style={[{ gap: 14 }, wide && { flex: 3 }]}>
             <Card>
               <View style={styles.head}>
-                <Txt weight="800" size={16}>Delivery address</Txt>
-                <Button small variant="ghost" title={address ? 'Change' : 'Add'} onPress={() => (addresses.length ? setPicking(true) : router.push('/Address'))} />
+                <Txt weight="800" size={16}>{t('Delivery address')}</Txt>
+                <Button small variant="ghost" title={t(address ? 'Change' : 'Add')} onPress={() => (addresses.length ? setPicking(true) : router.push('/Address'))} />
               </View>
               {address ? (
                 <>
@@ -136,10 +139,10 @@ export default function Checkout() {
                   <Txt muted>{[address.City, address.State, address.ZIP].filter(Boolean).join(', ')}</Txt>
                   <Txt muted>{address.Phone}</Txt>
                 </>
-              ) : <Txt muted>Add an address so we know where to deliver.</Txt>}
+              ) : <Txt muted>{t('Add an address so we know where to deliver.')}</Txt>}
             </Card>
             <Card>
-              <Txt weight="800" size={16} style={{ marginBottom: 10 }}>Payment method</Txt>
+              <Txt weight="800" size={16} style={{ marginBottom: 10 }}>{t('Payment method')}</Txt>
               {methods.map((m) => {
                 const selected = method === m.key;
                 return (
@@ -152,28 +155,34 @@ export default function Checkout() {
                   >
                     <Ionicons name={m.icon} size={22} color={selected ? c.primary : c.muted} />
                     <View style={{ flex: 1 }}>
-                      <Txt weight="700">{m.label}</Txt>
-                      <Txt size={12} muted>{m.hint}</Txt>
+                      <Txt weight="700">{t(m.label)}</Txt>
+                      <Txt size={12} muted>{t(m.hint)}</Txt>
                     </View>
                     <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={20} color={selected ? c.primary : c.muted} />
                   </TouchableOpacity>
                 );
               })}
+              {/* Shown until a payment gateway is connected. */}
+              <View style={[styles.option, { borderColor: c.border, opacity: 0.55, marginBottom: 0 }]}>
+                <Ionicons name="card-outline" size={22} color={c.muted} />
+                <Txt weight="700" style={{ flex: 1 }}>{t('Bank card')}</Txt>
+                <Badge label={t('Coming soon')} color={c.muted} />
+              </View>
             </Card>
           </View>
           <View style={wide && { flex: 2 }}>{summary}</View>
         </View>
       )}
 
-      <Sheet visible={picking} onClose={() => setPicking(false)} title="Choose an address" footer={<Button variant="outline" title="Manage addresses" onPress={() => { setPicking(false); router.push('/Address'); }} />}>
-        {addresses.length === 0 ? <Txt muted>No saved addresses yet.</Txt> : addresses.map((a) => (
+      <Sheet visible={picking} onClose={() => setPicking(false)} title={t('Choose an address')} footer={<Button variant="outline" title={t('Manage addresses')} onPress={() => { setPicking(false); router.push('/Address'); }} />}>
+        {addresses.length === 0 ? <Txt muted>{t('No saved addresses yet.')}</Txt> : addresses.map((a) => (
           <TouchableOpacity
             key={a.id}
             onPress={() => { setAddressId(a.id); setPicking(false); }}
             style={[styles.option, { borderColor: address?.id === a.id ? c.primary : c.border, backgroundColor: c.surface }]}
           >
             <View style={{ flex: 1 }}>
-              <Txt weight="700">{a.FullName}{a.isDefault ? ' · Default' : ''}</Txt>
+              <Txt weight="700">{a.FullName}{a.isDefault ? ` · ${t('Default')}` : ''}</Txt>
               <Txt muted size={13}>{[a.Street, a.City, a.State].filter(Boolean).join(', ')}</Txt>
             </View>
           </TouchableOpacity>

@@ -1,21 +1,31 @@
 import { HttpError } from './google.js';
-import { effectivePriceOf, maxAllowedFor, stockOf } from '../../shared/pricing.ts';
+import { effectivePriceOf, lineKey, maxAllowedFor, optionsOf, shippingFor, stockOf } from '../../shared/pricing.ts';
 import { applyCoupon, releaseWrites } from './coupons.js';
 
 const MAX_PENDING_ORDERS = 5;
 const ID = /^[^/]{1,128}$/;
 
-/** Merges repeated products so the per-order limit cannot be split around. */
+/** Merges repeated lines (same product, size and colour). */
 const parseItems = (items) => {
   if (!Array.isArray(items) || !items.length || items.length > 50) throw new HttpError(400, 'Cart is empty or too large');
-  const quantities = new Map();
+  const lines = new Map();
   for (const item of items) {
-    const id = String(item?.productId ?? '');
+    const productId = String(item?.productId ?? '');
     const quantity = Number(item?.quantity);
-    if (!ID.test(id) || !Number.isInteger(quantity) || quantity < 1) throw new HttpError(400, 'Invalid cart item');
-    quantities.set(id, (quantities.get(id) ?? 0) + quantity);
+    const size = String(item?.size ?? '').trim().slice(0, 40);
+    const color = String(item?.color ?? '').trim().slice(0, 40);
+    if (!ID.test(productId) || !Number.isInteger(quantity) || quantity < 1) throw new HttpError(400, 'Invalid cart item');
+    const key = lineKey({ productId, size, color });
+    lines.set(key, { productId, size, color, quantity: (lines.get(key)?.quantity ?? 0) + quantity });
   }
-  return [...quantities];
+  return [...lines.values()];
+};
+
+/** The chosen size or colour, which the product must actually offer. */
+const chosen = (offered, value, label, name) => {
+  if (!offered.length) return '';
+  if (!offered.includes(value)) throw new HttpError(409, `Choose a ${label} for ${name}`);
+  return value;
 };
 
 const parsePayment = (body) => {
@@ -37,7 +47,11 @@ const storeSettings = async (db) =>
  */
 const quote = async (env, db, claims, body, items, settings, tx) => {
   const uid = claims.sub;
-  const [user, ...products] = await db.getAll([`Users/${uid}`, ...items.map(([id]) => `products/${id}`)], tx);
+  // Stock and the per-order limit apply to a product as a whole, across its sizes and colours.
+  const quantities = new Map();
+  for (const item of items) quantities.set(item.productId, (quantities.get(item.productId) ?? 0) + item.quantity);
+  const ids = [...quantities.keys()];
+  const [user, ...found] = await db.getAll([`Users/${uid}`, ...ids.map((id) => `products/${id}`)], tx);
   if (!user) throw new HttpError(403, 'Account not found');
   if (user.isBlocked) throw new HttpError(403, 'This account is blocked');
 
@@ -47,11 +61,11 @@ const quote = async (env, db, claims, body, items, settings, tx) => {
   const fees = settings.RegionFee ?? {};
   const regions = settings.AvilableRegion ?? Object.keys(fees);
   if (!regions.includes(address.City)) throw new HttpError(400, `We do not deliver to ${address.City || 'this city'} yet`);
-  const shippingFee = Number(fees[address.City]) || 0;
 
   const writes = [];
-  const ordered = items.map(([productId, quantity], index) => {
-    const product = products[index];
+  const products = new Map(ids.map((id, index) => [id, found[index]]));
+  for (const [productId, quantity] of quantities) {
+    const product = products.get(productId);
     if (!product) throw new HttpError(409, 'A product in your cart is no longer available');
     const allowed = maxAllowedFor(product);
     if (quantity > allowed) {
@@ -60,14 +74,20 @@ const quote = async (env, db, claims, body, items, settings, tx) => {
     if (product.stockQuantity !== undefined) {
       writes.push(db.update(`products/${productId}`, { stockQuantity: stockOf(product.stockQuantity) - quantity }));
     }
+  }
+  const ordered = items.map(({ productId, quantity, size, color }) => {
+    const product = products.get(productId);
+    const offered = optionsOf(product);
     const finalPrice = effectivePriceOf(product.price, product.discount);
     return {
       productId, quantity, finalPrice, totalItemPrice: finalPrice * quantity,
+      size: chosen(offered.sizes, size, 'size', product.name), color: chosen(offered.colors, color, 'color', product.name),
       name: product.name ?? '', description: product.description ?? '', image: product.image ?? '', category: product.category ?? '',
       price: Number(product.price) || 0, discount: Number(product.discount) || 0,
     };
   });
   const subtotal = ordered.reduce((sum, item) => sum + item.totalItemPrice, 0);
+  const shippingFee = shippingFor(fees[address.City], subtotal, settings.FreeShippingOver);
 
   let coupon = null;
   if (body.couponCode) {

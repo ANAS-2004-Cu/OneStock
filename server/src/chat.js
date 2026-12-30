@@ -1,4 +1,4 @@
-import { effectivePriceOf, stockOf } from '../../shared/pricing.ts';
+import { effectivePriceOf, optionsOf, stockOf } from '../../shared/pricing.ts';
 import { myCoupons } from './coupons.js';
 import { firestore } from './firestore.js';
 import { HttpError, isEmulator, verifyIdToken } from './google.js';
@@ -39,6 +39,7 @@ const loadStore = async (db) => {
       name: String(data.name ?? ''),
       category: String(data.category ?? ''),
       price: effectivePriceOf(data.price, data.discount),
+      options: Object.values(optionsOf(data)).map((list) => list.join('/')).filter(Boolean).join(' '),
       inStock: stockOf(data.stockQuantity) > 0,
       words: `${data.name} ${data.category} ${data.description}`.toLowerCase(),
     })),
@@ -80,10 +81,11 @@ const context = (store, question) => {
   const regions = store.settings.AvilableRegion ?? Object.keys(fees);
   const payment = store.settings.Payment ?? {};
   return [
+    Number(store.settings.FreeShippingOver) > 0 ? `Delivery is free for orders of EGP ${store.settings.FreeShippingOver} or more.` : '',
     `Delivery cities and fees: ${regions.map((r) => `${r} EGP ${fees[r] ?? 0}`).join(', ') || 'not set'}`,
     `Payment: cash on delivery${payment.instapay || payment.wallet ? ', or InstaPay / mobile wallet transfer with a screenshot at checkout' : ''}.`,
-    'Products (name | category | price in EGP):',
-    ...pickProducts(store.products, question).map((p) => `- ${p.name} | ${p.category} | ${p.price}${p.inStock ? '' : ' | out of stock'}`),
+    'Products (name | category | price in EGP | sizes and colors):',
+    ...pickProducts(store.products, question).map((p) => `- ${p.name} | ${p.category} | ${p.price}${p.options ? ` | ${p.options}` : ''}${p.inStock ? '' : ' | out of stock'}`),
   ].join('\n');
 };
 

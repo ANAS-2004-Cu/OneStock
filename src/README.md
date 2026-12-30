@@ -10,6 +10,7 @@
 | `hooks/` | Data loading hooks |
 | `services/` | Everything that talks to the outside world ([details](services/README.md)) |
 | `store/` | Zustand state: app settings and store content, user, checkout, chat |
+| `i18n/` | Arabic and English texts, and the right-to-left direction |
 | `theme/` | Colours, sizes, breakpoints |
 | `utils/` | Formatting helpers |
 | `config.ts` | Public settings |

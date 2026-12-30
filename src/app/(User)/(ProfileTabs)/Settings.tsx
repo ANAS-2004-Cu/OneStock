@@ -11,7 +11,8 @@ import { showToast, useAppStore } from '@/store/app';
 import { useUserStore } from '@/store/user';
 import { Button, Card, Chip, Sheet, Txt } from '@/components/ui';
 import { PasswordInput } from '@/components/layout/AuthScreen';
-import Screen from '@/components/layout/Screen';
+import { t } from '@/i18n';
+import Screen, { LanguageButton } from '@/components/layout/Screen';
 import { useColors } from '@/theme';
 
 function DeleteAccount() {
@@ -45,10 +46,10 @@ function DeleteAccount() {
 
   return (
     <>
-      <Button variant="danger" icon="trash-outline" title="Delete my account" onPress={() => setOpen(true)} style={{ marginTop: 20 }} />
-      <Sheet visible={open} onClose={() => setOpen(false)} title="Delete my account" footer={<Button variant="danger" title="Delete for good" busy={busy} onPress={remove} />}>
-        <Txt muted style={{ marginBottom: 12 }}>Your profile, addresses, wishlist and reviews are removed. This cannot be undone.</Txt>
-        <PasswordInput label="Password" value={password} onChangeText={setPassword} />
+      <Button variant="danger" icon="trash-outline" title={t('Delete my account')} onPress={() => setOpen(true)} style={{ marginTop: 20 }} />
+      <Sheet visible={open} onClose={() => setOpen(false)} title={t('Delete my account')} footer={<Button variant="danger" title={t('Delete for good')} busy={busy} onPress={remove} />}>
+        <Txt muted style={{ marginBottom: 12 }}>{t('Your profile, addresses, wishlist and reviews are removed. This cannot be undone.')}</Txt>
+        <PasswordInput label={t('Password')} value={password} onChangeText={setPassword} />
       </Sheet>
     </>
   );
@@ -76,26 +77,31 @@ export default function Settings() {
   const toggle = (name: string) => setSelected((list) => (list.includes(name) ? list.filter((n) => n !== name) : [...list, name]));
 
   return (
-    <Screen title="Settings" back width={640}>
+    <Screen title={t('Settings')} back width={640}>
       <Card style={styles.row}>
         <View style={{ flex: 1 }}>
-          <Txt weight="700" size={15}>Dark mode</Txt>
-          <Txt muted size={13}>Easier on the eyes at night</Txt>
+          <Txt weight="700" size={15}>{t('Dark mode')}</Txt>
+          <Txt muted size={13}>{t('Easier on the eyes at night')}</Txt>
         </View>
         <Switch value={darkMode} onValueChange={setDarkMode} trackColor={{ true: c.primary, false: c.border }} />
       </Card>
 
+      <Card style={[styles.row, { marginTop: 14 }]}>
+        <Txt weight="700" size={15} style={{ flex: 1 }}>{t('Language')}</Txt>
+        <LanguageButton />
+      </Card>
+
       <Card style={{ marginTop: 14 }}>
-        <Txt weight="700" size={15}>Favorite categories</Txt>
-        <Txt muted size={13} style={{ marginBottom: 12 }}>Used to pick products for your home page.</Txt>
+        <Txt weight="700" size={15}>{t('Favorite categories')}</Txt>
+        <Txt muted size={13} style={{ marginBottom: 12 }}>{t('Used to pick products for your home page.')}</Txt>
         {user ? (
           <>
             <View style={styles.wrap}>
               {categories.map((cat) => <Chip key={cat.name} label={cat.name} selected={selected.includes(cat.name)} onPress={() => toggle(cat.name)} />)}
             </View>
-            <Button title="Save" busy={saving} onPress={save} style={{ marginTop: 14 }} />
+            <Button title={t('Save')} busy={saving} onPress={save} style={{ marginTop: 14 }} />
           </>
-        ) : <Button variant="soft" title="Sign in to choose" onPress={() => router.push('/Login')} />}
+        ) : <Button variant="soft" title={t('Sign in to choose')} onPress={() => router.push('/Login')} />}
       </Card>
 
       {user && !user.isAdmin ? <DeleteAccount /> : null}

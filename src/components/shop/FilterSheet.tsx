@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { t } from '@/i18n';
 import { Button, Chip, Input, Sheet, Txt } from '@/components/ui';
 
 export const SORTS = [
@@ -50,33 +51,33 @@ const FilterSheet = ({ visible, onClose, filters, categories, onApply }: {
     <Sheet
       visible={visible}
       onClose={onClose}
-      title="Filters"
+      title={t('Filters')}
       footer={(
         <View style={styles.actions}>
-          <Button variant="outline" title="Clear" onPress={() => { setDraft(noFilters); setMin(''); setMax(''); }} style={{ flex: 1 }} />
-          <Button title="Show results" onPress={apply} style={{ flex: 2 }} />
+          <Button variant="outline" title={t('Clear')} onPress={() => { setDraft(noFilters); setMin(''); setMax(''); }} style={{ flex: 1 }} />
+          <Button title={t('Show results')} onPress={apply} style={{ flex: 2 }} />
         </View>
       )}
     >
-      <Txt weight="700" style={styles.label}>Sort by</Txt>
+      <Txt weight="700" style={styles.label}>{t('Sort by')}</Txt>
       <View style={styles.wrap}>
-        {SORTS.map((sort) => <Chip key={sort.value} label={sort.label} selected={draft.sort === sort.value} onPress={() => toggle('sort', sort.value)} />)}
+        {SORTS.map((sort) => <Chip key={sort.value} label={t(sort.label)} selected={draft.sort === sort.value} onPress={() => toggle('sort', sort.value)} />)}
       </View>
-      <Txt weight="700" style={styles.label}>Collection</Txt>
+      <Txt weight="700" style={styles.label}>{t('Collection')}</Txt>
       <View style={styles.wrap}>
-        <Chip label="Top selling" selected={draft.type === 'TopSelling'} onPress={() => toggle('type', 'TopSelling')} />
-        <Chip label="New arrivals" selected={draft.type === 'NewArrival'} onPress={() => toggle('type', 'NewArrival')} />
+        <Chip label={t('Top selling')} selected={draft.type === 'TopSelling'} onPress={() => toggle('type', 'TopSelling')} />
+        <Chip label={t('New arrivals')} selected={draft.type === 'NewArrival'} onPress={() => toggle('type', 'NewArrival')} />
       </View>
       {!draft.type && (
         <>
-          <Txt weight="700" style={styles.label}>Category</Txt>
+          <Txt weight="700" style={styles.label}>{t('Category')}</Txt>
           <View style={styles.wrap}>
             {categories.map((name) => <Chip key={name} label={name} selected={draft.category === name} onPress={() => toggle('category', name)} />)}
           </View>
-          <Txt weight="700" style={styles.label}>Price (EGP)</Txt>
+          <Txt weight="700" style={styles.label}>{t('Price (EGP)')}</Txt>
           <View style={styles.actions}>
-            <Input placeholder="Min" value={min} onChangeText={setMin} keyboardType="numeric" containerStyle={{ flex: 1 }} />
-            <Input placeholder="Max" value={max} onChangeText={setMax} keyboardType="numeric" containerStyle={{ flex: 1 }} />
+            <Input placeholder={t('Min')} value={min} onChangeText={setMin} keyboardType="numeric" containerStyle={{ flex: 1 }} />
+            <Input placeholder={t('Max')} value={max} onChangeText={setMax} keyboardType="numeric" containerStyle={{ flex: 1 }} />
           </View>
         </>
       )}

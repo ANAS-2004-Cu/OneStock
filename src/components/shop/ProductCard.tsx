@@ -2,12 +2,13 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import React from 'react';
 import { Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { hasOptions } from '@shared/pricing';
+import { t } from '@/i18n';
 import { useUserStore } from '@/store/user';
-import { showToast } from '@/store/app';
 import { stockOf } from '@/utils/shop';
 import { MAX_WIDTH, radius, useColors, useLayout } from '@/theme';
-import { Button, Price, Txt } from '@/components/ui';
-import { cartEntriesOf, setCartQuantity, toggleFavorite } from '@/features/shop/cart';
+import { Button, Price, Skeleton, Txt } from '@/components/ui';
+import { addToCart, quantityOf, setCartQuantity, toggleFavorite, useCart } from '@/features/shop/cart';
 
 export const GRID_GAP = 12;
 
@@ -22,7 +23,9 @@ export const useGrid = (maxWidth = MAX_WIDTH) => {
 const ProductCard = ({ item, width }: { item: any; width: number }) => {
   const c = useColors();
   const user = useUserStore((state) => state.user);
-  const quantity = cartEntriesOf(user?.Cart).find((e) => e.productId === String(item.id))?.quantity ?? 0;
+  const quantity = quantityOf(useCart(), String(item.id));
+  // Sizes and colours are chosen (and changed) on the product page.
+  const choose = hasOptions(item);
   const favorite = (user?.Fav ?? []).map(String).includes(String(item.id));
   const stock = stockOf(item.stockQuantity);
   const open = () => router.push({ pathname: '/SinglePage', params: { productId: item.id } });
@@ -39,7 +42,7 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
           <Txt weight="600" lines={2} style={styles.name}>{item.name}</Txt>
           <Price price={item.price} discount={item.discount} size={16} />
           <Txt size={12} color={stock <= 0 ? c.danger : c.accent} lines={1} style={{ minHeight: 17 }}>
-            {stock <= 0 ? 'Out of stock' : stock <= 5 ? `Only ${stock} left` : ''}
+            {stock <= 0 ? t('Out of stock') : stock <= 5 ? t('Only {n} left', { n: stock }) : ''}
           </Txt>
         </View>
       </TouchableOpacity>
@@ -52,19 +55,19 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
       <TouchableOpacity
         style={styles.heart}
         onPress={() => toggleFavorite(item.id)}
-        accessibilityLabel={favorite ? 'Remove from wishlist' : 'Add to wishlist'}
+        accessibilityLabel={t(favorite ? 'Remove from wishlist' : 'Add to wishlist')}
       >
         <Ionicons name={favorite ? 'heart' : 'heart-outline'} size={19} color={favorite ? '#D93636' : '#617083'} />
       </TouchableOpacity>
 
       <View style={styles.action}>
-        {quantity > 0 ? (
+        {quantity > 0 && !choose ? (
           <View style={[styles.stepper, { backgroundColor: c.primarySoft }]}>
-            <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity - 1)} accessibilityLabel="Decrease quantity">
+            <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity - 1)} accessibilityLabel={t('Decrease quantity')}>
               <Ionicons name={quantity === 1 ? 'trash-outline' : 'remove'} size={18} color={c.primary} />
             </TouchableOpacity>
             <Txt weight="800" color={c.primary}>{quantity}</Txt>
-            <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity + 1)} accessibilityLabel="Increase quantity">
+            <TouchableOpacity style={styles.step} onPress={() => setCartQuantity(item, quantity + 1)} accessibilityLabel={t('Increase quantity')}>
               <Ionicons name="add" size={18} color={c.primary} />
             </TouchableOpacity>
           </View>
@@ -72,10 +75,10 @@ const ProductCard = ({ item, width }: { item: any; width: number }) => {
           <Button
             small
             variant="soft"
-            icon="cart-outline"
-            title={stock > 0 ? 'Add to cart' : 'Out of stock'}
+            icon={choose && stock > 0 ? 'options-outline' : 'cart-outline'}
+            title={stock <= 0 ? t('Out of stock') : !choose ? t('Add to cart') : quantity ? t('In cart: {n}', { n: quantity }) : t('Choose options')}
             disabled={stock <= 0}
-            onPress={async () => { if (await setCartQuantity(item, 1)) showToast('Added to cart'); }}
+            onPress={() => { addToCart(item); }}
           />
         )}
       </View>
@@ -94,6 +97,26 @@ export const ProductGrid = ({ items, maxWidth }: { items: any[]; maxWidth?: numb
   );
 };
 
+/** Grey cards shown while products load. */
+export const ProductGridSkeleton = ({ count = 8, maxWidth }: { count?: number; maxWidth?: number }) => {
+  const c = useColors();
+  const { cardWidth } = useGrid(maxWidth);
+  return (
+    <View style={styles.grid} accessibilityLabel="loading">
+      {Array.from({ length: count }, (_, i) => (
+        <View key={i} style={[styles.card, { width: cardWidth, backgroundColor: c.surface, borderColor: c.border }]}>
+          <Skeleton style={{ height: cardWidth * 0.9, borderRadius: 0 }} />
+          <View style={styles.info}>
+            <Skeleton style={{ height: 14, width: '85%' }} />
+            <Skeleton style={{ height: 14, width: '50%' }} />
+          </View>
+          <View style={styles.action}><Skeleton style={{ height: 34, marginTop: 10 }} /></View>
+        </View>
+      ))}
+    </View>
+  );
+};
+
 const styles = StyleSheet.create({
   card: { borderWidth: 1, borderRadius: radius.lg, overflow: 'hidden' },
   // Product photos usually have white backgrounds, so the frame stays white in dark mode too.
@@ -101,9 +124,9 @@ const styles = StyleSheet.create({
   image: { width: '100%', height: '100%' },
   info: { padding: 10, paddingBottom: 4, gap: 4 },
   name: { minHeight: 38, lineHeight: 19 },
-  discount: { position: 'absolute', top: 8, left: 8, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
+  discount: { position: 'absolute', top: 8, start: 8, borderRadius: radius.pill, paddingHorizontal: 8, paddingVertical: 3 },
   discountText: { color: '#fff', fontSize: 11, fontWeight: '800' },
-  heart: { position: 'absolute', top: 6, right: 6, width: 34, height: 34, borderRadius: 17, backgroundColor: '#ffffffee', alignItems: 'center', justifyContent: 'center' },
+  heart: { position: 'absolute', top: 6, end: 6, width: 34, height: 34, borderRadius: 17, backgroundColor: '#ffffffee', alignItems: 'center', justifyContent: 'center' },
   action: { padding: 10, paddingTop: 0 },
   stepper: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', borderRadius: radius.sm, height: 34 },
   step: { width: 40, height: 34, alignItems: 'center', justifyContent: 'center' },

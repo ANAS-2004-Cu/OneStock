@@ -1,9 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
-  ActivityIndicator, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text,
+  ActivityIndicator, Animated, Image, KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleProp, StyleSheet, Text,
   TextInput, TextInputProps, TextStyle, TouchableOpacity, View, ViewStyle,
 } from 'react-native';
+import { isRTL, t } from '@/i18n';
 import { closeDialog, useAppStore } from '@/store/app';
 import { effectivePriceOf, formatMoney } from '@/utils/shop';
 import { radius, useColors, useLayout } from '@/theme';
@@ -95,7 +96,7 @@ export const Input = ({ label, error, icon, right, style, containerStyle, multil
           accessibilityLabel={label ?? props.placeholder}
           placeholderTextColor={c.muted}
           multiline={multiline}
-          style={[styles.input, { color: c.text }, multiline && styles.multiline, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
+          style={[styles.input, { color: c.text, textAlign: isRTL() ? 'right' : 'left' }, multiline && styles.multiline, Platform.OS === 'web' && ({ outlineStyle: 'none' } as object), style]}
           {...props}
           onFocus={(event) => { setFocused(true); props.onFocus?.(event); }}
           onBlur={(event) => { setFocused(false); props.onBlur?.(event); }}
@@ -166,7 +167,7 @@ export const Price = ({ price, discount, size = 17 }: { price: unknown; discount
 export const Row = ({ label, value, strong, color }: { label: string; value: string; strong?: boolean; color?: string }) => (
   <View style={styles.row}>
     <Txt muted={!strong} weight={strong ? '700' : '400'} size={strong ? 16 : 14}>{label}</Txt>
-    <Txt weight={strong ? '800' : '600'} size={strong ? 18 : 14} color={color} style={{ flexShrink: 1, textAlign: 'right' }}>{value}</Txt>
+    <Txt weight={strong ? '800' : '600'} size={strong ? 18 : 14} color={color} style={{ flexShrink: 1, textAlign: isRTL() ? 'left' : 'right' }}>{value}</Txt>
   </View>
 );
 
@@ -207,6 +208,22 @@ export const Avatar = ({ uri, name, size = 44 }: { uri?: string; name?: string; 
   );
 };
 
+/** A grey placeholder that pulses while the content is on its way. */
+export const Skeleton = ({ style }: { style?: StyleProp<ViewStyle> }) => {
+  const c = useColors();
+  const [opacity] = useState(() => new Animated.Value(0.45));
+  useEffect(() => {
+    const native = Platform.OS !== 'web';
+    const pulse = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 1, duration: 700, useNativeDriver: native }),
+      Animated.timing(opacity, { toValue: 0.45, duration: 700, useNativeDriver: native }),
+    ]));
+    pulse.start();
+    return () => pulse.stop();
+  }, [opacity]);
+  return <Animated.View style={[{ backgroundColor: c.dark ? c.surfaceAlt : '#E4E8EE', borderRadius: radius.sm, opacity }, style]} />;
+};
+
 /** Bottom sheet on phones, centred dialog on wide screens. */
 export const Sheet = ({ visible, onClose, title, children, footer }: {
   visible: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode;
@@ -219,11 +236,11 @@ export const Sheet = ({ visible, onClose, title, children, footer }: {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={[styles.sheetRoot, { justifyContent: wide ? 'center' : 'flex-end', backgroundColor: c.overlay }]}
       >
-        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={t('Close')} />
         <View style={[styles.sheet, { backgroundColor: c.bg, maxHeight: height * 0.9 }, wide && styles.sheetWide]}>
           <View style={styles.sheetHeader}>
             <Txt size={18} weight="800">{title}</Txt>
-            <IconButton icon="close" label="Close" onPress={onClose} />
+            <IconButton icon="close" label={t('Close')} onPress={onClose} />
           </View>
           <ScrollView contentContainerStyle={{ paddingBottom: 8 }} keyboardShouldPersistTaps="handled">{children}</ScrollView>
           {footer ? <View style={{ paddingTop: 12 }}>{footer}</View> : null}
@@ -244,12 +261,12 @@ export const Overlays = () => {
         <Modal transparent animationType="fade" visible onRequestClose={closeDialog}>
           <View style={[styles.sheetRoot, { justifyContent: 'center', alignItems: 'center', backgroundColor: c.overlay, padding: 24 }]}>
             <View style={[styles.dialog, { backgroundColor: c.surface }]}>
-              <Txt size={18} weight="800">{dialog.title}</Txt>
-              {dialog.message ? <Txt muted style={{ marginTop: 8 }}>{dialog.message}</Txt> : null}
+              <Txt size={18} weight="800">{t(dialog.title)}</Txt>
+              {dialog.message ? <Txt muted style={{ marginTop: 8 }}>{t(dialog.message)}</Txt> : null}
               <View style={styles.dialogActions}>
-                <Button title={dialog.cancelText ?? 'Cancel'} variant="outline" onPress={closeDialog} style={{ flex: 1 }} />
+                <Button title={t(dialog.cancelText ?? 'Cancel')} variant="outline" onPress={closeDialog} style={{ flex: 1 }} />
                 <Button
-                  title={dialog.confirmText ?? 'Confirm'}
+                  title={t(dialog.confirmText ?? 'Confirm')}
                   variant={dialog.danger ? 'danger' : 'primary'}
                   onPress={() => { closeDialog(); dialog.onConfirm(); }}
                   style={{ flex: 1 }}
@@ -260,10 +277,15 @@ export const Overlays = () => {
         </Modal>
       ) : null}
       {toast ? (
-        <View key={toast.key} pointerEvents="none" style={styles.toastWrap} accessibilityLiveRegion="polite">
+        <View key={toast.key} pointerEvents="box-none" style={styles.toastWrap} accessibilityLiveRegion="polite">
           <View style={[styles.toast, { backgroundColor: toast.type === 'error' ? c.danger : c.success }]}>
             <Ionicons name={toast.type === 'error' ? 'alert-circle' : 'checkmark-circle'} size={20} color="#fff" />
             <Text style={styles.toastText}>{toast.message}</Text>
+            {toast.action ? (
+              <TouchableOpacity accessibilityRole="button" accessibilityLabel={toast.action.label} onPress={toast.action.onPress} style={styles.toastAction} hitSlop={8}>
+                <Text style={{ color: toast.type === 'error' ? c.danger : c.success, fontWeight: '800', fontSize: 13 }}>{toast.action.label}</Text>
+              </TouchableOpacity>
+            ) : null}
           </View>
         </View>
       ) : null}
@@ -279,7 +301,7 @@ const styles = StyleSheet.create({
   buttonSmall: { minHeight: 34, paddingHorizontal: 12, borderRadius: radius.sm },
   iconButton: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center' },
   iconBadge: {
-    position: 'absolute', top: 0, right: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
+    position: 'absolute', top: 0, end: 0, minWidth: 18, height: 18, borderRadius: 9, paddingHorizontal: 4,
     alignItems: 'center', justifyContent: 'center',
   },
   iconBadgeText: { color: '#fff', fontSize: 10, fontWeight: '800' },
@@ -305,5 +327,6 @@ const styles = StyleSheet.create({
   dialogActions: { flexDirection: 'row', gap: 10, marginTop: 20 },
   toastWrap: { position: 'absolute', top: Platform.OS === 'web' ? 20 : 50, left: 16, right: 16, alignItems: 'center', zIndex: 1000, elevation: 1000 },
   toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 440, borderRadius: radius.md, paddingVertical: 12, paddingHorizontal: 16 },
+  toastAction: { backgroundColor: '#fff', borderRadius: radius.sm, paddingVertical: 5, paddingHorizontal: 10 },
   toastText: { color: '#fff', fontWeight: '600', flexShrink: 1 },
 });

@@ -4,6 +4,9 @@ import React, { useState } from 'react';
 import { Image, RefreshControl, ScrollView, StyleProp, StyleSheet, Text, TouchableOpacity, View, ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUserStore } from '@/store/user';
+import { isRTL, t } from '@/i18n';
+import { useAppStore } from '@/store/app';
+import { useCartCount } from '@/features/shop/cart';
 import { MAX_WIDTH, useColors, useLayout } from '@/theme';
 import SearchBox from '@/components/shop/SearchBox';
 import { Button, IconButton, Txt } from '@/components/ui';
@@ -22,6 +25,13 @@ export const Logo = ({ size = 36 }: { size?: number }) => {
   );
 };
 
+/** Switches between Arabic and English. */
+export const LanguageButton = () => {
+  const lang = useAppStore((state) => state.lang);
+  const setLang = useAppStore((state) => state.setLang);
+  return <Button small variant="outline" icon="language-outline" title={lang === 'ar' ? 'English' : 'عربي'} onPress={() => setLang(lang === 'ar' ? 'en' : 'ar')} />;
+};
+
 /** Header of the shop on wide screens; phones use the bottom tabs instead. */
 const TopNav = () => {
   const c = useColors();
@@ -30,33 +40,36 @@ const TopNav = () => {
   const links = [
     { label: 'Home', href: '/Home' as const },
     { label: 'Products', href: '/Products' as const },
+    { label: 'Categories', href: '/Categories' as const },
     { label: 'Support', href: '/ChatBot' as const },
   ];
-  const cartCount = user?.Cart?.length ?? 0;
+  const cartCount = useCartCount();
   return (
     <View style={[styles.topNav, { backgroundColor: c.surface, borderBottomColor: c.border }]}>
       <View style={styles.topNavInner}>
-        <TouchableOpacity onPress={() => router.push('/Home')} accessibilityLabel="OneStock home">
+        <TouchableOpacity onPress={() => router.push('/Home')} accessibilityLabel={t('OneStock home')}>
           <Logo size={32} />
         </TouchableOpacity>
         <View style={styles.links}>
           {links.map((link) => (
             <TouchableOpacity key={link.href} onPress={() => router.push(link.href)} accessibilityRole="link">
-              <Txt weight="700" color={path === link.href ? c.primary : c.muted}>{link.label}</Txt>
+              <Txt weight="700" color={path === link.href ? c.primary : c.muted}>{t(link.label)}</Txt>
             </TouchableOpacity>
           ))}
         </View>
         <SearchBox style={styles.search} />
+        <LanguageButton />
         {user ? (
           <>
-            <IconButton icon="heart-outline" label="Wishlist" onPress={() => router.push('/Wishlist')} />
-            <IconButton icon="cart-outline" label="Cart" badge={cartCount} onPress={() => router.push('/Cart')} />
-            <IconButton icon="person-circle-outline" size={24} label="Account" onPress={() => router.push('/Profile')} />
+            <IconButton icon="heart-outline" label={t('Wishlist')} onPress={() => router.push('/Wishlist')} />
+            <IconButton icon="cart-outline" label={t('Cart')} badge={cartCount} onPress={() => router.push('/Cart')} />
+            <IconButton icon="person-circle-outline" size={24} label={t('Account')} onPress={() => router.push('/Profile')} />
           </>
         ) : (
           <>
-            <IconButton icon="settings-outline" label="Settings" onPress={() => router.push('/Settings')} />
-            <Button small title="Sign in" onPress={() => router.push('/Login')} />
+            <IconButton icon="settings-outline" label={t('Settings')} onPress={() => router.push('/Settings')} />
+            <IconButton icon="cart-outline" label={t('Cart')} badge={cartCount} onPress={() => router.push('/Cart')} />
+            <Button small title={t('Sign in')} onPress={() => router.push('/Login')} />
           </>
         )}
       </View>
@@ -101,8 +114,8 @@ const Screen = ({ children, title, back, right, width = MAX_WIDTH, scroll = true
   const header = title ? (
     <View style={styles.header}>
       {back ? (
-        <TouchableOpacity onPress={goBack} accessibilityLabel="Back" style={[styles.back, { backgroundColor: c.surface, borderColor: c.border }]}>
-          <Ionicons name="arrow-back" size={20} color={c.text} />
+        <TouchableOpacity onPress={goBack} accessibilityLabel={t('Back')} style={[styles.back, { backgroundColor: c.surface, borderColor: c.border }]}>
+          <Ionicons name={isRTL() ? 'arrow-forward' : 'arrow-back'} size={20} color={c.text} />
         </TouchableOpacity>
       ) : null}
       <Txt size={wide ? 26 : 22} weight="800" lines={1} style={{ flex: 1 }}>{title}</Txt>
@@ -154,7 +167,7 @@ const styles = StyleSheet.create({
   top: { borderBottomWidth: StyleSheet.hairlineWidth, zIndex: 20 },
   topNav: { borderBottomWidth: 1, zIndex: 20 },
   topNavInner: { flexDirection: 'row', alignItems: 'center', gap: 16, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center', paddingHorizontal: 24, height: 68 },
-  links: { flexDirection: 'row', gap: 20, marginLeft: 8 },
+  links: { flexDirection: 'row', gap: 20, marginStart: 8 },
   search: { flex: 1 },
   header: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14 },
   back: { width: 40, height: 40, borderRadius: 20, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
